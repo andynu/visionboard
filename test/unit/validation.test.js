@@ -1,6 +1,6 @@
 const { test, describe } = require('node:test');
 const assert = require('node:assert');
-const { isValidCanvasId, isValidFilename } = require('../../server/middleware/validation');
+const { isValidCanvasId, isValidFilename, isValidTreeStructure } = require('../../server/middleware/validation');
 
 describe('isValidCanvasId', () => {
   test('accepts "main" as valid', () => {
@@ -68,5 +68,55 @@ describe('isValidFilename', () => {
 
   test('rejects excessively long filenames', () => {
     assert.strictEqual(isValidFilename('a'.repeat(256) + '.png'), false);
+  });
+});
+
+describe('isValidTreeStructure', () => {
+  const validTree = {
+    rootCanvases: ['main'],
+    canvases: {
+      main: { name: 'Main Canvas', children: ['child-1'], parent: null },
+      'child-1': { name: 'Child', children: [], parent: 'main' }
+    }
+  };
+
+  test('accepts a well-formed tree', () => {
+    assert.strictEqual(isValidTreeStructure(validTree), true);
+  });
+
+  test('rejects non-objects and arrays', () => {
+    assert.strictEqual(isValidTreeStructure(null), false);
+    assert.strictEqual(isValidTreeStructure('garbage'), false);
+    assert.strictEqual(isValidTreeStructure([]), false);
+    assert.strictEqual(isValidTreeStructure(42), false);
+  });
+
+  test('rejects missing or wrong-typed top-level fields', () => {
+    assert.strictEqual(isValidTreeStructure({ canvases: {} }), false);
+    assert.strictEqual(isValidTreeStructure({ rootCanvases: [] }), false);
+    assert.strictEqual(isValidTreeStructure({ rootCanvases: {}, canvases: {} }), false);
+  });
+
+  test('rejects invalid canvas ids in roots or keys', () => {
+    assert.strictEqual(isValidTreeStructure({ rootCanvases: ['../etc'], canvases: {} }), false);
+    assert.strictEqual(isValidTreeStructure({
+      rootCanvases: ['main'],
+      canvases: { '../evil': { name: 'x', children: [], parent: null } }
+    }), false);
+  });
+
+  test('rejects malformed nodes', () => {
+    assert.strictEqual(isValidTreeStructure({
+      rootCanvases: ['main'],
+      canvases: { main: { name: 'x', children: 'nope', parent: null } }
+    }), false);
+    assert.strictEqual(isValidTreeStructure({
+      rootCanvases: ['main'],
+      canvases: { main: { name: 123, children: [], parent: null } }
+    }), false);
+    assert.strictEqual(isValidTreeStructure({
+      rootCanvases: ['main'],
+      canvases: { main: { name: 'x', children: ['foo/bar'], parent: null } }
+    }), false);
   });
 });
