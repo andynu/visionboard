@@ -31,16 +31,19 @@ function applyTransforms(element, elementData) {
     const transformString = buildTransformString(elementData);
 
     if (transformString) {
-        // Calculate center point for transform origin
-        const bbox = element.bbox();
-        const centerX = bbox.x + bbox.width / 2;
-        const centerY = bbox.y + bbox.height / 2;
-
-        element.node.style.transformOrigin = `${centerX}px ${centerY}px`;
+        // Pivot around the element's own geometric center. Using fill-box +
+        // center keeps the origin relative to the element's bounding box, so
+        // flips stay correct at any zoom/pan. (Previously the origin was set
+        // in absolute user-space px from bbox(), which depends on the
+        // browser's default transform-box and can pivot around the wrong
+        // point when the viewBox is zoomed or panned.)
+        element.node.style.transformBox = 'fill-box';
+        element.node.style.transformOrigin = 'center';
         element.node.style.transform = transformString;
     } else {
         element.node.style.transform = '';
         element.node.style.transformOrigin = '';
+        element.node.style.transformBox = '';
     }
 }
 
