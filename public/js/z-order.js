@@ -65,13 +65,18 @@ function sendToBack(elements) {
     // Find the lowest zIndex
     const minZIndex = Math.min(...currentCanvas.elements.map(el => el.zIndex || 0));
 
-    // Update each element (in reverse order to maintain relative order)
-    elementsArray.reverse().forEach((element, idx) => {
+    // Work on a copy so we never mutate the caller's selection array.
+    const ordered = [...elementsArray];
+    const count = ordered.length;
+
+    // Assign zIndices in selection order: the first element ends up backmost
+    // (lowest zIndex). Lower zIndex == further back, matching bringToFront's
+    // convention that higher zIndex == later in the DOM == on top.
+    ordered.forEach((element, idx) => {
         const elementData = element.data('elementData');
         if (!elementData) return;
 
-        // Set new zIndex
-        elementData.zIndex = minZIndex - elementsArray.length + idx;
+        elementData.zIndex = minZIndex - count + idx;
         element.data('elementData', elementData);
 
         // Update in canvas data
@@ -79,18 +84,23 @@ function sendToBack(elements) {
         if (canvasIndex !== -1) {
             currentCanvas.elements[canvasIndex] = elementData;
         }
+    });
 
-        // Move SVG element to back (beginning of parent, after defs/etc)
+    // Move the elements to the back of the SVG, inserting in reverse so the
+    // final sibling order matches the selection order (first element earliest,
+    // i.e. backmost) and stays consistent with the zIndices assigned above.
+    for (let idx = count - 1; idx >= 0; idx--) {
+        const element = ordered[idx];
         if (element.node && element.node.parentNode) {
             const parent = element.node.parentNode;
             const firstNonDefs = Array.from(parent.children).find(
                 child => child.tagName !== 'defs' && child.tagName !== 'desc' && child.tagName !== 'title'
             );
-            if (firstNonDefs) {
+            if (firstNonDefs && firstNonDefs !== element.node) {
                 parent.insertBefore(element.node, firstNonDefs);
             }
         }
-    });
+    }
 
     // Trigger auto-save
     window.canvasCore.scheduleAutoSave();
