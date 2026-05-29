@@ -91,8 +91,58 @@ fn ensure_storage_directories(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+// Allowed image file extensions (mirrors the Express upload filter).
+const ALLOWED_IMAGE_EXTS: &[&str] = &["jpg", "jpeg", "png", "gif", "svg", "webp"];
+
+// Validate a canvas id before using it to build a filesystem path.
+// Mirrors the Express SAFE_ID_PATTERN (alphanumeric, hyphen, underscore).
+// Rejects path traversal ("..", "/", "\\") and any other separators.
+fn validate_canvas_id(id: &str) -> Result<(), String> {
+    if id.is_empty() || id.len() > 64 {
+        return Err("Invalid canvas ID".to_string());
+    }
+    if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err("Invalid canvas ID".to_string());
+    }
+    Ok(())
+}
+
+// Validate a bare image filename before joining it to the images dir.
+// Rejects path traversal and disallowed characters.
+fn validate_image_filename(filename: &str) -> Result<(), String> {
+    if filename.is_empty() || filename.len() > 255 {
+        return Err("Invalid filename".to_string());
+    }
+    if filename.contains("..") || filename.contains('/') || filename.contains('\\') {
+        return Err("Invalid filename".to_string());
+    }
+    if !filename
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+    {
+        return Err("Invalid filename".to_string());
+    }
+    Ok(())
+}
+
+// Resolve and validate the file extension for a saved image. Returns a
+// lowercased extension known to be in the allowlist.
+fn validate_image_extension(filename: &str) -> Result<String, String> {
+    let ext = std::path::Path::new(filename)
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("png")
+        .to_ascii_lowercase();
+    if ALLOWED_IMAGE_EXTS.contains(&ext.as_str()) {
+        Ok(ext)
+    } else {
+        Err(format!("Unsupported image extension: {}", ext))
+    }
+}
+
 #[tauri::command]
 fn get_canvas(app: AppHandle, id: String) -> Result<Canvas, String> {
+    validate_canvas_id(&id)?;
     let mut canvas_path = get_canvases_dir(&app)?;
     canvas_path.push(format!("{}.json", id));
 
@@ -150,6 +200,7 @@ fn create_canvas(app: AppHandle, name: Option<String>, parent_id: Option<String>
 
 #[tauri::command]
 fn update_canvas(app: AppHandle, id: String, canvas_data: serde_json::Value) -> Result<Canvas, String> {
+    validate_canvas_id(&id)?;
     let mut canvas_path = get_canvases_dir(&app)?;
     canvas_path.push(format!("{}.json", id));
 
@@ -171,6 +222,7 @@ fn update_canvas(app: AppHandle, id: String, canvas_data: serde_json::Value) -> 
 
 #[tauri::command]
 fn delete_canvas(app: AppHandle, id: String) -> Result<bool, String> {
+    validate_canvas_id(&id)?;
     let mut canvas_path = get_canvases_dir(&app)?;
     canvas_path.push(format!("{}.json", id));
 
@@ -233,11 +285,8 @@ fn save_image(app: AppHandle, filename: String, data: Vec<u8>) -> Result<Uploade
 
     let mut image_path = get_images_dir(&app)?;
 
-    // Generate UUID filename with extension
-    let ext = std::path::Path::new(&filename)
-        .extension()
-        .and_then(|s| s.to_str())
-        .unwrap_or("png");
+    // Generate UUID filename with a validated, allowlisted extension
+    let ext = validate_image_extension(&filename)?;
 
     let new_filename = format!("{}.{}", Uuid::new_v4(), ext);
     image_path.push(&new_filename);
@@ -255,6 +304,7 @@ fn save_image(app: AppHandle, filename: String, data: Vec<u8>) -> Result<Uploade
 
 #[tauri::command]
 fn get_image_path(app: AppHandle, filename: String) -> Result<String, String> {
+    validate_image_filename(&filename)?;
     let mut image_path = get_images_dir(&app)?;
     image_path.push(filename);
 
@@ -356,4 +406,44 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn canvas_id_accepts_valid() {
+        assert!(validate_canvas_id("main").is_ok());
+        assert!(validate_canvas_id("550e8400-e29b-41d4-a716-446655440000").is_ok());
+        assert!(validate_canvas_id("my_canvas-123").is_ok());
+    }
+
+    #[test]
+    fn canvas_id_rejects_traversal_and_separators() {
+        assert!(validate_canvas_id("../tree").is_err());
+        assert!(validate_canvas_id("..").is_err());
+        assert!(validate_canvas_id("foo/bar").is_err());
+        assert!(validate_canvas_id("foo\\bar").is_err());
+        assert!(validate_canvas_id("canvas.json").is_err());
+        assert!(validate_canvas_id("").is_err());
+        assert!(validate_canvas_id(&"a".repeat(65)).is_err());
+    }
+
+    #[test]
+    fn image_filename_rejects_traversal() {
+        assert!(validate_image_filename("abc.png").is_ok());
+        assert!(validate_image_filename("../../etc/passwd").is_err());
+        assert!(validate_image_filename("foo/bar.png").is_err());
+        assert!(validate_image_filename("a..b").is_err());
+        assert!(validate_image_filename("").is_err());
+    }
+
+    #[test]
+    fn image_extension_allowlist() {
+        assert_eq!(validate_image_extension("photo.PNG").unwrap(), "png");
+        assert_eq!(validate_image_extension("a.jpeg").unwrap(), "jpeg");
+        assert!(validate_image_extension("evil.html").is_err());
+        assert!(validate_image_extension("script.js").is_err());
+    }
 }
