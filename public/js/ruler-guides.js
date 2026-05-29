@@ -78,20 +78,20 @@ function createGuidesContainer() {
 function attachRulerListeners() {
     if (!horizontalRuler || !verticalRuler) return;
 
-    // Drag from horizontal ruler to create horizontal guide
+    // Drag from horizontal (top) ruler to create a horizontal guide (axis 'x',
+    // a full-width line positioned by a canvas Y coordinate).
     horizontalRuler.addEventListener('mousedown', (e) => {
         if (!rulersVisible) return;
-        const rect = horizontalRuler.getBoundingClientRect();
-        const canvasX = screenToCanvasX(e.clientX);
-        createGuide('y', canvasX, e.clientY - rect.bottom);
+        const canvasY = screenToCanvasY(e.clientY);
+        createGuide('x', canvasY);
     });
 
-    // Drag from vertical ruler to create vertical guide
+    // Drag from vertical (left) ruler to create a vertical guide (axis 'y',
+    // a full-height line positioned by a canvas X coordinate).
     verticalRuler.addEventListener('mousedown', (e) => {
         if (!rulersVisible) return;
-        const rect = verticalRuler.getBoundingClientRect();
-        const canvasY = screenToCanvasY(e.clientY);
-        createGuide('x', canvasY, e.clientX - rect.right);
+        const canvasX = screenToCanvasX(e.clientX);
+        createGuide('y', canvasX);
     });
 
     // Track mouse position for markers
@@ -434,9 +434,12 @@ function startDraggingGuide(guideData, offset) {
             const canvasContainer = document.querySelector('.canvas-container');
             const rect = canvasContainer.getBoundingClientRect();
 
-            if (draggingGuide.axis === 'x' && e.clientX < rect.left + RULER_SIZE + 10) {
+            // A horizontal guide (axis 'x') is dismissed by dragging it up onto
+            // the top ruler; a vertical guide (axis 'y') by dragging it left
+            // onto the side ruler.
+            if (draggingGuide.axis === 'x' && e.clientY < rect.top + RULER_SIZE + 10) {
                 deleteGuide(draggingGuide);
-            } else if (draggingGuide.axis === 'y' && e.clientY < rect.top + RULER_SIZE + 10) {
+            } else if (draggingGuide.axis === 'y' && e.clientX < rect.left + RULER_SIZE + 10) {
                 deleteGuide(draggingGuide);
             } else {
                 // Save guides to canvas data
