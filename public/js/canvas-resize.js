@@ -75,6 +75,15 @@ function createResizeHandles(element, canvas) {
     return handlesArray;
 }
 
+// Reconstruct the [nw, ne, sw, se] handle array from the comma-joined IDs
+// stored on the element (data-resize-handles-ids).
+function getHandlesForElement(element, canvas) {
+    const ids = (element.attr('data-resize-handles-ids') || '').split(',').filter(Boolean);
+    if (ids.length < 4) return null;
+    const handles = ids.map(id => canvas.select(`#${id}`).first()).filter(Boolean);
+    return handles.length >= 4 ? handles : null;
+}
+
 function updateResizeHandles(element, handles) {
     if (!handles || !Array.isArray(handles) || handles.length < 4) return;
 
@@ -116,13 +125,6 @@ function setupResizeHandle(handle, element, corner, canvas) {
 
         isResizing = true;
 
-        // Find the handles group by ID
-        const handlesId = element.attr('data-resize-handles-id');
-        const handlesGroup = document.getElementById(handlesId);
-        if (handlesGroup) {
-            handlesGroup.classList.add('dragging');
-        }
-
         // Get SVG point for accurate coordinate conversion
         const svg = canvas.node;
         const pt = svg.createSVGPoint();
@@ -155,24 +157,16 @@ function setupResizeHandle(handle, element, corner, canvas) {
                 const deltaY = currentSvgPt.y - startData.mouseY;
 
                 resizeElement(element, corner, deltaX, deltaY, startData);
-                // Update resize handles position - get handles group by ID
-                const currentHandlesGroup = document.getElementById(handlesId);
-                if (currentHandlesGroup) {
-                    // Convert DOM element back to SVG.js element for updateResizeHandles
-                    const svgHandlesGroup = canvas.select(`#${handlesId}`).first();
-                    if (svgHandlesGroup) {
-                        updateResizeHandles(element, svgHandlesGroup);
-                    }
+                // Reposition the resize handles to follow the element
+                const handles = getHandlesForElement(element, canvas);
+                if (handles) {
+                    updateResizeHandles(element, handles);
                 }
             }
         };
 
         const mouseup = () => {
             isResizing = false;
-            // Remove dragging class from handles group
-            if (handlesGroup) {
-                handlesGroup.classList.remove('dragging');
-            }
             window.canvasCore.updateElementPosition(element);
             document.removeEventListener('mousemove', mousemove);
             document.removeEventListener('mouseup', mouseup);
