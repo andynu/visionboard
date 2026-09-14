@@ -120,6 +120,13 @@ test.describe('Canvas API', () => {
     const response = await request.get('/api/canvas/..%2F..%2F..%2Fetc%2Fpasswd');
     expect(response.status()).toBe(400);
   });
+
+  // Regression: image filename validation (companion to the Tauri-side fix in
+  // visionboard-01w; the Express side validates via validateFilename).
+  test('API rejects path traversal in image filename', async ({ request }) => {
+    const response = await request.get('/api/images/..%2F..%2F..%2Fetc%2Fpasswd');
+    expect(response.status()).toBe(400);
+  });
 });
 
 test.describe('Tree API', () => {
@@ -153,4 +160,35 @@ test.describe('Tree API', () => {
     // Clean up tree
     await request.delete(`/api/tree/canvas/${canvasId}`);
   });
+
+  // Regression for visionboard-64u: PUT /api/tree used to write req.body
+  // straight to tree.json with no validation, so a malformed body could
+  // corrupt the file that drives all navigation.
+  test('PUT /api/tree rejects a non-object body', async ({ request }) => {
+    const response = await request.put('/api/tree', { data: 'garbage' });
+    expect(response.status()).toBe(400);
+  });
+
+  test('PUT /api/tree rejects a structurally invalid body', async ({ request }) => {
+    // Missing canvases, and an invalid (path-traversal) id in rootCanvases.
+    const response = await request.put('/api/tree', {
+      data: { rootCanvases: ['../etc/passwd'] },
+    });
+    expect(response.status()).toBe(400);
+  });
+
+  test('PUT /api/tree rejects a malformed canvas node', async ({ request }) => {
+    const response = await request.put('/api/tree', {
+      data: {
+        rootCanvases: ['main'],
+        canvases: { main: { name: 'Main', children: 'not-an-array', parent: null } },
+      },
+    });
+    expect(response.status()).toBe(400);
+  });
+
+  // Note: the accept (200) path is covered by the isValidTreeStructure unit
+  // test. We deliberately do NOT exercise it here -- PUT /api/tree rewrites the
+  // shared tree.json, which races with the other tree-mutating tests under
+  // parallel workers and would persist their transient state.
 });

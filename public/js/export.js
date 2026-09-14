@@ -466,17 +466,11 @@ async function exportCanvasToImage() {
                 const canvas = document.createElement('canvas');
                 const ctx = canvas.getContext('2d');
 
-                // Handle high-DPI displays - use scale factor
-                const scale = window.devicePixelRatio || 1;
-                const scaledWidth = width * scale;
-                const scaledHeight = height * scale;
-
-                // Set canvas dimensions (for high-DPI)
-                canvas.width = scaledWidth;
-                canvas.height = scaledHeight;
-
-                // Scale context for high-DPI
-                ctx.scale(scale, scale);
+                // Export at exactly the requested dimensions. Do NOT scale by
+                // devicePixelRatio: that is for crisp on-screen rendering and
+                // would silently produce a 2x/3x file on HiDPI displays.
+                canvas.width = width;
+                canvas.height = height;
 
                 // For JPG format, we need to fill with background color first (no transparency)
                 if (format === 'jpg') {

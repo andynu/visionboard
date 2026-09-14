@@ -25,20 +25,26 @@ const undoRedoManager = (function() {
 
         isPerformingUndoRedo = true;
 
-        // Update canvas data
-        window.currentCanvas.elements = JSON.parse(JSON.stringify(state.elements));
+        try {
+            // Update canvas data
+            window.currentCanvas.elements = JSON.parse(JSON.stringify(state.elements));
 
-        // Re-render the canvas
-        if (window.canvasCore && window.canvasCore.renderCanvas) {
-            await window.canvasCore.renderCanvas();
+            // Re-render the canvas
+            if (window.canvasCore && window.canvasCore.renderCanvas) {
+                await window.canvasCore.renderCanvas();
+            }
+
+            // Save to server (silent, no notification needed)
+            if (window.canvasCore && window.canvasCore.saveCanvas) {
+                await window.canvasCore.saveCanvas();
+            }
+        } finally {
+            // Always clear the flag, even if render/save throws, otherwise
+            // recordState() short-circuits for the rest of the session and
+            // undo/redo silently stops recording.
+            isPerformingUndoRedo = false;
         }
 
-        // Save to server (silent, no notification needed)
-        if (window.canvasCore && window.canvasCore.saveCanvas) {
-            await window.canvasCore.saveCanvas();
-        }
-
-        isPerformingUndoRedo = false;
         updateButtonStates();
     }
 

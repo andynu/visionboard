@@ -45,6 +45,13 @@ const clipboardManager = (function() {
             return false;
         }
 
+        // Guard against pasting before a canvas is loaded (e.g. startup or
+        // mid canvas-switch). Done before recordState() so we don't leave a
+        // stray undo entry behind.
+        if (!window.canvas || !window.currentCanvas) {
+            return false;
+        }
+
         // Record state before modification for undo
         if (window.undoRedoManager) {
             window.undoRedoManager.recordState();
@@ -80,6 +87,7 @@ const clipboardManager = (function() {
         }
 
         const pastedElements = [];
+        const pendingAdds = [];
 
         clipboard.forEach(elementData => {
             // Create a new element with a new ID
@@ -105,9 +113,11 @@ const clipboardManager = (function() {
             let svgElement;
             if (newElement.type === 'image') {
                 // Async - addImageToCanvas handles Tauri image paths
-                window.elementsAPI.addImageToCanvas(newElement, canvas, currentCanvas).then(el => {
-                    pastedElements.push(el);
-                });
+                pendingAdds.push(
+                    window.elementsAPI.addImageToCanvas(newElement, canvas, currentCanvas).then(el => {
+                        pastedElements.push(el);
+                    })
+                );
             } else if (newElement.type === 'folder') {
                 svgElement = window.elementsAPI.addFolderToCanvas(newElement, canvas, currentCanvas);
                 pastedElements.push(svgElement);
@@ -117,12 +127,13 @@ const clipboardManager = (function() {
             }
         });
 
-        // Select pasted elements after a brief delay (to allow async image loading)
-        setTimeout(() => {
+        // Select pasted elements once any async image adds have resolved,
+        // rather than guessing with a fixed timeout (slow loads were missed).
+        Promise.all(pendingAdds).then(() => {
             if (pastedElements.length > 0) {
                 window.selectionAPI.selectElements(pastedElements, canvas);
             }
-        }, 100);
+        });
 
         // Trigger auto-save
         window.canvasCore.scheduleAutoSave();

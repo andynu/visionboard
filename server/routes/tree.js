@@ -2,7 +2,7 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs').promises;
 const router = express.Router();
-const { validateCanvasId, validateTreeCanvasBody } = require('../middleware/validation');
+const { validateCanvasId, validateTreeCanvasBody, validateTreeBody } = require('../middleware/validation');
 
 const STORAGE_DIR = path.join(__dirname, '../storage');
 const CANVASES_DIR = path.join(STORAGE_DIR, 'canvases');
@@ -39,7 +39,7 @@ router.get('/tree', async (req, res) => {
 });
 
 // Update tree structure
-router.put('/tree', async (req, res) => {
+router.put('/tree', validateTreeBody, async (req, res) => {
     try {
         await fs.writeFile(TREE_FILE, JSON.stringify(req.body, null, 2));
         res.json(req.body);

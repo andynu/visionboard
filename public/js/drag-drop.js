@@ -71,14 +71,11 @@ function handleCanvasDrop(event) {
     const imageFiles = files.filter(file => file.type.startsWith('image/'));
     
     if (imageFiles.length > 0) {
-        // Get drop position relative to canvas
-        const canvasRect = event.currentTarget.getBoundingClientRect();
-        const dropX = event.clientX - canvasRect.left;
-        const dropY = event.clientY - canvasRect.top;
-        
-        // Convert screen coordinates to canvas coordinates
-        const canvasCoords = screenToCanvasCoordinates(dropX, dropY);
-        
+        // Convert screen coordinates to canvas coordinates.
+        // screenToCanvasCoordinates expects raw client coordinates and
+        // subtracts the canvas rect itself, so pass clientX/clientY directly.
+        const canvasCoords = screenToCanvasCoordinates(event.clientX, event.clientY);
+
         handleFiles(imageFiles, canvasCoords.x, canvasCoords.y);
     }
 }

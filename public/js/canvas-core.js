@@ -266,8 +266,17 @@ function showBackgroundColorPicker() {
         dialog.querySelectorAll('.bg-preset').forEach(b => b.classList.remove('selected'));
     });
 
-    // Handle close
+    // Handle escape key
+    const handleKeydown = (e) => {
+        if (e.key === 'Escape') {
+            closeDialog();
+        }
+    };
+
+    // Handle close - always detach the keydown listener so it can't leak when
+    // the dialog is dismissed via a button or the overlay (not just Escape).
     const closeDialog = () => {
+        document.removeEventListener('keydown', handleKeydown);
         dialog.remove();
     };
 
@@ -281,13 +290,6 @@ function showBackgroundColorPicker() {
         closeDialog();
     });
 
-    // Handle escape key
-    const handleKeydown = (e) => {
-        if (e.key === 'Escape') {
-            closeDialog();
-            document.removeEventListener('keydown', handleKeydown);
-        }
-    };
     document.addEventListener('keydown', handleKeydown);
 }
 

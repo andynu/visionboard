@@ -70,11 +70,43 @@ function validateTreeCanvasBody(req, res, next) {
   next();
 }
 
+// Validate a whole tree-structure document (the body of PUT /api/tree).
+// Enforces the expected shape so a malformed/garbage body can't corrupt the
+// single file that drives all canvas navigation.
+function isValidTreeStructure(tree) {
+  if (!tree || typeof tree !== 'object' || Array.isArray(tree)) return false;
+  if (!Array.isArray(tree.rootCanvases)) return false;
+  if (!tree.canvases || typeof tree.canvases !== 'object' || Array.isArray(tree.canvases)) return false;
+
+  // Every root entry must be a valid canvas id.
+  if (!tree.rootCanvases.every(isValidCanvasId)) return false;
+
+  // Every canvases entry must be keyed by a valid id and have a sane node.
+  for (const [id, node] of Object.entries(tree.canvases)) {
+    if (!isValidCanvasId(id)) return false;
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return false;
+    if (typeof node.name !== 'string' || node.name.length > 256) return false;
+    if (!Array.isArray(node.children) || !node.children.every(isValidCanvasId)) return false;
+    if (node.parent !== null && node.parent !== undefined && !isValidCanvasId(node.parent)) return false;
+  }
+
+  return true;
+}
+
+function validateTreeBody(req, res, next) {
+  if (!isValidTreeStructure(req.body)) {
+    return res.status(400).json({ error: 'Invalid tree structure' });
+  }
+  next();
+}
+
 module.exports = {
   isValidCanvasId,
   isValidFilename,
+  isValidTreeStructure,
   validateCanvasId,
   validateFilename,
   validateCanvasBody,
-  validateTreeCanvasBody
+  validateTreeCanvasBody,
+  validateTreeBody
 };

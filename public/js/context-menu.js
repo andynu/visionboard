@@ -129,8 +129,8 @@ function getGroupMenuItems(selectedCount) {
         { type: 'separator' },
         { label: 'Group', action: 'group', icon: 'fa-solid fa-layer-group', shortcut: 'Ctrl+G', disabled: !canGroup },
         { type: 'separator' },
-        { label: 'Bring to Front', action: 'bring-front', icon: 'fa-solid fa-arrow-up', shortcut: 'Ctrl+Shift+]' },
-        { label: 'Send to Back', action: 'send-back', icon: 'fa-solid fa-arrow-down', shortcut: 'Ctrl+Shift+[' },
+        { label: 'Bring to Front', action: 'bring-to-front', icon: 'fa-solid fa-arrow-up', shortcut: 'Ctrl+Shift+]' },
+        { label: 'Send to Back', action: 'send-to-back', icon: 'fa-solid fa-arrow-down', shortcut: 'Ctrl+Shift+[' },
         { type: 'separator' },
         { label: 'Delete', action: 'delete', icon: 'fa-regular fa-trash-can', shortcut: 'Del', danger: true }
     ];
