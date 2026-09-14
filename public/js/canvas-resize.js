@@ -53,6 +53,15 @@ function createResizeHandles(element, canvas) {
     return handlesArray;
 }
 
+// Look up an element's resize handles from the IDs stored on it
+function getResizeHandles(element) {
+    const handlesIds = element.attr('data-resize-handles-ids');
+    return handlesIds ? handlesIds.split(',').map(id => {
+        const node = document.getElementById(id);
+        return node ? SVG.adopt(node) : null;
+    }).filter(h => h) : [];
+}
+
 function updateResizeHandles(element, handles) {
     if (!handles || !Array.isArray(handles) || handles.length < 4) return;
 
@@ -60,11 +69,18 @@ function updateResizeHandles(element, handles) {
     if (!elementData) return;
 
     // Use SVG coordinates instead of browser coordinates
-    const x = element.x();
-    const y = element.y();
     // Use stored dimensions for folders, actual dimensions for images
-    const width = elementData.type === 'folder' ? elementData.width : element.width();
-    const height = elementData.type === 'folder' ? elementData.height : element.height();
+    let box = {
+        x: element.x(),
+        y: element.y(),
+        width: elementData.type === 'folder' ? elementData.width : element.width(),
+        height: elementData.type === 'folder' ? elementData.height : element.height()
+    };
+    // Handles sit on the visible corners of a cropped image
+    if (elementData.crop && window.cropGeometry) {
+        box = window.cropGeometry.visibleBox(box, elementData.crop, elementData.flipH, elementData.flipV);
+    }
+    const { x, y, width, height } = box;
     const handleOffset = 12; // Match the handleRadius from createResizeHandles
 
     // Position each handle at the corners using SVG coordinates
@@ -95,11 +111,7 @@ function setupResizeHandle(handle, element, corner, canvas) {
         isResizing = true;
 
         // Get individual handle elements by their IDs
-        const handlesIds = element.attr('data-resize-handles-ids');
-        const handles = handlesIds ? handlesIds.split(',').map(id => {
-            const node = document.getElementById(id);
-            return node ? SVG.adopt(node) : null;
-        }).filter(h => h) : [];
+        const handles = getResizeHandles(element);
 
         // Get SVG point for accurate coordinate conversion
         const svg = canvas.node;
@@ -185,7 +197,15 @@ function resizeElement(element, corner, deltaX, deltaY, startData) {
         // For images, maintain aspect ratio using diagonal movement as scale factor
         // Calculate scale based on the corner being dragged using coefficient table
         const { scale: [scaleX, scaleY], anchor: [anchorX, anchorY] } = CORNER_COEFFICIENTS[corner];
-        const scale = 1 + (scaleX * deltaX + scaleY * deltaY) / (startData.elementWidth + startData.elementHeight);
+
+        // A cropped image is resized by its visible corners: the scale follows the
+        // visible size, and the visible corner opposite the handle stays put
+        const insets = window.cropGeometry && elementData
+            ? window.cropGeometry.visualInsets(elementData.crop, elementData.flipH, elementData.flipV)
+            : { top: 0, right: 0, bottom: 0, left: 0 };
+        const visibleWidth = startData.elementWidth * (100 - insets.left - insets.right) / 100;
+        const visibleHeight = startData.elementHeight * (100 - insets.top - insets.bottom) / 100;
+        const scale = 1 + (scaleX * deltaX + scaleY * deltaY) / (visibleWidth + visibleHeight);
 
         // Apply scale to both dimensions
         newWidth = startData.elementWidth * scale;
@@ -205,9 +225,11 @@ function resizeElement(element, corner, deltaX, deltaY, startData) {
         }
 
         // Calculate position using anchor coefficients
-        // Each coefficient determines if that axis needs adjustment based on size change
-        newX = startData.elementX + anchorX * (startData.elementWidth - newWidth);
-        newY = startData.elementY + anchorY * (startData.elementHeight - newHeight);
+        // The fixed point is the anchored visible edge, as a fraction of the full box
+        const fixedX = anchorX ? 1 - insets.right / 100 : insets.left / 100;
+        const fixedY = anchorY ? 1 - insets.bottom / 100 : insets.top / 100;
+        newX = startData.elementX + fixedX * (startData.elementWidth - newWidth);
+        newY = startData.elementY + fixedY * (startData.elementHeight - newHeight);
 
         // Apply changes for images
         element.move(newX, newY);
@@ -281,6 +303,7 @@ function resizeElement(element, corner, deltaX, deltaY, startData) {
 // Export for use by other modules
 window.resizeAPI = {
     createResizeHandles,
+    getResizeHandles,
     updateResizeHandles,
     resizeElement,
     getIsResizing,

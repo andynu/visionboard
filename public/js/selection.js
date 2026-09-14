@@ -103,11 +103,21 @@ function updateFolderStroke(element, selected) {
     }
 }
 
+// Box the selection outline traces: a cropped image is outlined by its visible area
+function getOutlineBox(element) {
+    const bbox = element.bbox();
+    const elementData = typeof element.data === 'function' ? element.data('elementData') : null;
+    if (elementData && elementData.crop && window.cropGeometry) {
+        return window.cropGeometry.visibleBox(bbox, elementData.crop, elementData.flipH, elementData.flipV);
+    }
+    return bbox;
+}
+
 // Create selection rectangle for images (SVG images don't support stroke)
 function createSelectionRect(element, canvas) {
     if (element.type !== 'image' || !canvas) return null;
 
-    const bbox = element.bbox();
+    const bbox = getOutlineBox(element);
     const selectionRect = canvas.rect(bbox.width, bbox.height)
         .move(bbox.x, bbox.y)
         .fill('none')
@@ -135,7 +145,7 @@ function removeSelectionRect(element) {
 function updateSelectionRect(element) {
     const selectionRect = element._selectionRect;
     if (selectionRect) {
-        const bbox = element.bbox();
+        const bbox = getOutlineBox(element);
         selectionRect.move(bbox.x, bbox.y);
         selectionRect.size(bbox.width, bbox.height);
     }

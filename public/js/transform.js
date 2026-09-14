@@ -45,6 +45,11 @@ function applyTransforms(element, elementData) {
         element.node.style.transformOrigin = '';
         element.node.style.transformBox = '';
     }
+
+    // A flip mirrors the crop too, which moves the visible area
+    if (elementData.crop && window.imageCrop) {
+        window.imageCrop.refreshSelectionChrome(element);
+    }
 }
 
 /**

@@ -95,6 +95,11 @@ async function loadCanvas(canvasId) {
 }
 
 async function renderCanvas() {
+    // Crop mode holds an overlay and element reference that a re-render destroys
+    if (window.cropEditor) {
+        window.cropEditor.cancel();
+    }
+
     canvas.clear();
 
     if (!currentCanvas || !currentCanvas.elements) return;

@@ -52,6 +52,11 @@ async function addImageToCanvas(imageData, canvas, currentCanvas) {
         window.transform.applyLoadedTransforms(image, imageData);
     }
 
+    // Apply crop if present (clip-path, the image file is untouched)
+    if (window.imageCrop && imageData.crop) {
+        window.imageCrop.applyCrop(image, imageData);
+    }
+
     // Make image interactive
     makeElementInteractive(image, canvas, currentCanvas);
 
