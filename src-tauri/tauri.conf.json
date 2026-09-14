@@ -20,6 +20,9 @@
     "security": {
       "csp": {
         "default-src": "'self' asset: http://asset.localhost https://asset.localhost",
+        "script-src": "'self' 'unsafe-inline'",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self' data:",
         "img-src": "'self' asset: http://asset.localhost https://asset.localhost data:"
       },
       "assetProtocol": {
@@ -38,6 +41,19 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "shortDescription": "Visual canvas for organizing images",
+    "longDescription": "A web-based canvas tool for organizing images into hierarchical boards. Features drag-and-drop uploads, nested canvases, and touch support for tablets.",
+    "category": "Graphics and Design",
+    "linux": {
+      "deb": {
+        "depends": [],
+        "section": "graphics",
+        "priority": "optional"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    }
   }
 }

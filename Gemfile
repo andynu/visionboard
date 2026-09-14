@@ -1,0 +1,13 @@
+source 'https://rubygems.org'
+
+gem 'awesome_print'
+gem 'bundler'
+gem 'json'
+gem 'nokogiri'
+gem 'optimist'
+gem 'pstore'
+gem 'rainbow'
+gem 'terminal-table'
+gem 'tty-tree'
+gem 'tty-progressbar', '~> 0.18.3'
+gem 'unicode-display_width', '~> 2.4'
