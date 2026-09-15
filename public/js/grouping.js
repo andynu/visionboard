@@ -202,6 +202,10 @@ function makeGroupInteractive(groupElement, canvas, currentCanvas) {
     // Create resize handles
     const resizeHandles = window.resizeAPI.createResizeHandles(groupElement, canvas);
 
+    if (window.elementLock) {
+        window.elementLock.sync(groupElement);
+    }
+
     // Click to select
     groupElement.on('click', (event) => {
         event.stopPropagation();

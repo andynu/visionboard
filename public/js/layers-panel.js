@@ -345,12 +345,7 @@ function toggleLock(elementId) {
 
     // Update SVG element data and CSS class
     svgElement.data('elementData', elementData);
-    if (elementData.locked) {
-        svgElement.addClass('locked');
-    } else {
-        svgElement.removeClass('locked');
-    }
-    window.selectionAPI?.syncResizeHandles(svgElement);
+    window.elementLock?.sync(svgElement);
 
     // Trigger auto-save
     window.canvasCore?.scheduleAutoSave();
@@ -394,13 +389,7 @@ function toggleLockSelected() {
         elementData.locked = newLockedState;
         currentCanvas.elements[elementIndex] = elementData;
         svgElement.data('elementData', elementData);
-
-        if (newLockedState) {
-            svgElement.addClass('locked');
-        } else {
-            svgElement.removeClass('locked');
-        }
-        window.selectionAPI?.syncResizeHandles(svgElement);
+        window.elementLock?.sync(svgElement);
         count++;
     });
 

@@ -763,29 +763,24 @@ body {
     cursor: not-allowed;
 }
 
-.canvas-element.locked::after {
-    content: '\f023'; /* FontAwesome lock icon */
-    font-family: 'Font Awesome 6 Free';
-    font-weight: 900;
-    position: absolute;
-    top: 4px;
-    left: 4px;
-    font-size: 14px;
-    color: rgba(251, 191, 36, 0.9);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-    pointer-events: none;
-}
-
-/* Lock indicator overlay for SVG elements */
+/* Lock badge on a locked element's top-left corner, placed by element-lock.js */
 .lock-indicator {
     position: absolute;
-    top: 4px;
-    left: 4px;
-    font-size: 14px;
-    color: rgba(251, 191, 36, 0.95);
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    background: rgba(28, 28, 30, 0.85);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     pointer-events: none;
     z-index: 100;
+}
+
+.lock-indicator i {
+    color: #fbbf24;
+    font-size: 11px;
 }
 
 /* Resize handles - hidden by default, shown on element selection */

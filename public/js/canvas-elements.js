@@ -290,6 +290,11 @@ function setupElementInteraction(element, canvas, resizeHandles) {
     if (window.elementNotes) {
         window.elementNotes.attachHandlers(element);
     }
+
+    // Loaded, undone and pasted elements can arrive locked
+    if (window.elementLock) {
+        window.elementLock.sync(element);
+    }
 }
 
 function makeFolderInteractive(element, canvas, currentCanvas) {

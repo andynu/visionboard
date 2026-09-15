@@ -56,6 +56,7 @@ Quick reference for all 37 frontend JavaScript modules in `public/js/`.
 | `tree-nav.js` | Sidebar tree navigation, breadcrumbs, and canvas switching |
 | `layers-panel.js` | Element list panel with drag reordering and visibility toggles |
 | `element-notes.js` | Attach and edit text notes on individual elements |
+| `element-lock.js` | Lock badge, `.locked` class and hidden resize handles for locked elements |
 | `element-tooltip.js` | Show element dimensions and position on hover |
 | `toolbar-scale.js` | HiDPI toolbar scaling (1x/1.5x/2x) with keyboard toggle |
 
