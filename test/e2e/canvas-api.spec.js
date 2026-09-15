@@ -187,8 +187,6 @@ test.describe('Tree API', () => {
     expect(response.status()).toBe(400);
   });
 
-  // Note: the accept (200) path is covered by the isValidTreeStructure unit
-  // test. We deliberately do NOT exercise it here -- PUT /api/tree rewrites the
-  // shared tree.json, which races with the other tree-mutating tests under
-  // parallel workers and would persist their transient state.
+  // The accept (200) path is covered by the isValidTreeStructure unit test and
+  // the treeAPI.update tests in api-contract.spec.js.
 });

@@ -159,10 +159,13 @@ test.afterEach(async () => {
   createdCanvases.length = 0;
 });
 
-// Restore original tree after all tests
+// Restore original tree after all tests. Written to a temp file and renamed so
+// a UI spec loading the tree in another worker never reads a half-written file.
 test.afterAll(async () => {
   if (originalTree) {
-    await fs.writeFile(TEST_TREE_FILE, originalTree);
+    const tempFile = `${TEST_TREE_FILE}.restore.tmp`;
+    await fs.writeFile(tempFile, originalTree);
+    await fs.rename(tempFile, TEST_TREE_FILE);
   }
 });
 
