@@ -94,6 +94,16 @@ test.describe('phone portrait layout', () => {
     await expect(page.locator('#layers-panel')).toHaveClass(/\bopen\b/);
   });
 
+  test('the image context menu opened at the screen corner stays on screen', async ({ page }) => {
+    await fillCanvasWithFirstImage(page);
+    await page.mouse.click(PHONE.width - 4, PHONE.height - 4, { button: 'right' });
+
+    const menu = page.locator('#context-menu');
+    await expect(menu).toHaveClass(/\bvisible\b/);
+    await expect(menu.getByText('Crop', { exact: true })).toHaveCount(1);
+    expect(onScreen(await settledBox(page, '#context-menu'))).toBe(true);
+  });
+
   test('the element tooltip at the screen corner stays on screen', async ({ page }) => {
     await fillCanvasWithFirstImage(page);
     await page.mouse.move(PHONE.width / 2, PHONE.height / 2);

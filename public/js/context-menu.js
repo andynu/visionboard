@@ -380,24 +380,26 @@ function showContextMenu(x, y, items) {
         }
     });
 
-    // Position the menu
-    contextMenuElement.style.left = `${x}px`;
-    contextMenuElement.style.top = `${y}px`;
+    // Measured at the origin, where the menu's shrink-to-fit width has the whole
+    // viewport; offsetWidth/offsetHeight leave out the opening scale transform.
+    contextMenuElement.style.left = '0px';
+    contextMenuElement.style.top = '0px';
     contextMenuElement.classList.add('visible');
 
-    // Adjust position if menu goes off screen
-    requestAnimationFrame(() => {
-        const rect = contextMenuElement.getBoundingClientRect();
-        const viewportWidth = window.innerWidth;
-        const viewportHeight = window.innerHeight;
+    const margin = 8;
+    const width = contextMenuElement.offsetWidth;
+    const height = contextMenuElement.offsetHeight;
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
 
-        if (rect.right > viewportWidth) {
-            contextMenuElement.style.left = `${x - rect.width}px`;
-        }
-        if (rect.bottom > viewportHeight) {
-            contextMenuElement.style.top = `${y - rect.height}px`;
-        }
-    });
+    // Open away from the pointer on the side with room, then clamp into the viewport.
+    let left = x + width > viewportWidth - margin ? x - width : x;
+    let top = y + height > viewportHeight - margin ? y - height : y;
+    left = Math.max(margin, Math.min(left, viewportWidth - width - margin));
+    top = Math.max(margin, Math.min(top, viewportHeight - height - margin));
+
+    contextMenuElement.style.left = `${left}px`;
+    contextMenuElement.style.top = `${top}px`;
 }
 
 /**
