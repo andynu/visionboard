@@ -542,6 +542,78 @@ test.describe('Keyboard Shortcuts', () => {
     });
 });
 
+test.describe('Drawing tools', () => {
+    let toolWarnings;
+
+    test.beforeEach(async ({ page }) => {
+        toolWarnings = [];
+        page.on('console', msg => {
+            if (/Tool .* not found/.test(msg.text())) toolWarnings.push(msg.text());
+        });
+        await page.goto('/');
+        await page.waitForLoadState('networkidle');
+    });
+
+    const toolButtons = page => page.locator('.drawing-tools .tool-button');
+    const activeToolName = page => page.evaluate(() => window.toolManager.getActiveTool().name);
+
+    test('every drawing tool button activates its tool', async ({ page }) => {
+        const buttons = toolButtons(page);
+        const count = await buttons.count();
+        expect(count).toBeGreaterThan(0);
+
+        // Reverse order so the first click moves away from the default hand tool
+        for (let i = count - 1; i >= 0; i--) {
+            const button = buttons.nth(i);
+            await button.click();
+
+            await expect(button).toHaveClass(/active/);
+            await expect(page.locator('.drawing-tools .tool-button.active')).toHaveCount(1);
+            expect(await activeToolName(page)).toBe(await button.getAttribute('data-tool'));
+        }
+
+        expect(toolWarnings).toEqual([]);
+    });
+
+    test('the shortcut in each tool button title activates that tool', async ({ page }) => {
+        const buttons = toolButtons(page);
+        const count = await buttons.count();
+
+        for (let i = count - 1; i >= 0; i--) {
+            const button = buttons.nth(i);
+            const key = (await button.getAttribute('title')).match(/\((\w)\)$/)[1];
+            await page.keyboard.press(key.toLowerCase());
+
+            await expect(button).toHaveClass(/active/);
+            expect(await activeToolName(page)).toBe(await button.getAttribute('data-tool'));
+        }
+
+        expect(toolWarnings).toEqual([]);
+    });
+
+    test('letters with no tool leave the active tool alone without warnings', async ({ page }) => {
+        await page.keyboard.press('r');
+        await page.keyboard.press('l');
+        await page.keyboard.press('f');
+
+        expect(await activeToolName(page)).toBe('rectangle');
+        expect(toolWarnings).toEqual([]);
+    });
+
+    test('help overlay lists exactly the toolbar tool shortcuts', async ({ page }) => {
+        const titles = await toolButtons(page).evaluateAll(
+            buttons => buttons.map(b => b.getAttribute('title')));
+        const buttonKeys = titles.map(t => t.match(/\((\w)\)$/)[1]).sort();
+
+        await page.keyboard.press('?');
+        const toolsCategory = page.locator('.keyboard-help-category')
+            .filter({ has: page.locator('h3', { hasText: /^Tools$/ }) });
+        const helpKeys = (await toolsCategory.locator('.keyboard-help-keys').allTextContents()).sort();
+
+        expect(helpKeys).toEqual(buttonKeys);
+    });
+});
+
 test.describe('Canvas Navigation', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/');

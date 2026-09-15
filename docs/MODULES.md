@@ -45,7 +45,7 @@ Quick reference for all 37 frontend JavaScript modules in `public/js/`.
 | `zoom-controls.js` | Zoom to fit, zoom to selection, reset view functions |
 | `grid-snap.js` | Visual grid overlay and snap-to-grid positioning |
 | `ruler-guides.js` | Rulers along canvas edges with draggable alignment guides |
-| `drawing-tools.js` | Rectangle, line, and freehand drawing tool framework |
+| `drawing-tools.js` | Hand and rectangle tools on a shared drawing tool framework |
 | `image-filters.js` | Non-destructive image filters via CSS (grayscale, brightness, etc.) |
 | `color-manager.js` | Color palette selection and current tool state |
 

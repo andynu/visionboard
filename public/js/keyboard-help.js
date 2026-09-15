@@ -13,8 +13,6 @@ const keyboardHelp = (function() {
         { category: 'Tools', items: [
             { keys: 'H', description: 'Hand/Select tool' },
             { keys: 'R', description: 'Rectangle tool' },
-            { keys: 'L', description: 'Line tool' },
-            { keys: 'F', description: 'Freehand tool' },
         ]},
         { category: 'Editing', items: [
             { keys: 'Ctrl+Z', description: 'Undo' },

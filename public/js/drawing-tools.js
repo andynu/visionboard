@@ -434,14 +434,6 @@ class ToolManager {
                     this.setActiveTool('rectangle');
                     event.preventDefault();
                     break;
-                case 'l':
-                    this.setActiveTool('line');
-                    event.preventDefault();
-                    break;
-                case 'f':
-                    this.setActiveTool('freehand');
-                    event.preventDefault();
-                    break;
             }
         });
         
