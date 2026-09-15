@@ -100,6 +100,90 @@ test.describe('ruler guides (visionboard-bf6)', () => {
   });
 });
 
+test.describe('ruler guide placement (visionboard-e09)', () => {
+  const GUIDES = [{ axis: 'x', position: -30 }, { axis: 'y', position: 1300 }];
+
+  // A square viewBox in the wide canvas is letterboxed, so a guide's screen
+  // position depends on the preserveAspectRatio offset as well as the scale.
+  const LETTERBOXED = [-400, -400, 2800, 2800];
+
+  async function showGuides(page) {
+    return page.evaluate((guides) => {
+      window.canvasCore.scheduleAutoSave = () => {};
+      window.currentCanvas.guides = guides;
+      window.rulerGuides.show();
+      const rect = window.canvas.node.getBoundingClientRect();
+      return { width: rect.width, height: rect.height };
+    }, GUIDES);
+  }
+
+  const setViewBox = (page, viewBox) => page.evaluate((vb) => new Promise((resolve) => {
+    window.canvas.viewbox(...vb);
+    requestAnimationFrame(() => resolve());
+  }), viewBox);
+
+  // Client pixels from each guide line's centre to its saved canvas coordinate
+  // mapped through the SVG screen CTM.
+  const guideOffsets = (page) => page.evaluate(() => {
+    const ctm = window.canvas.node.getScreenCTM();
+    const saved = window.rulerGuides.getGuides();
+    return Array.from(document.querySelectorAll('.guide')).map((guide, i) => {
+      const { axis, position } = saved[i];
+      const box = guide.getBoundingClientRect();
+      const offset = axis === 'x'
+        ? box.top + box.height / 2 - (ctm.d * position + ctm.f)
+        : box.left + box.width / 2 - (ctm.a * position + ctm.e);
+      return { axis, offset };
+    });
+  });
+
+  test('guides are drawn on their saved canvas coordinates at two zoom levels', async ({ page }) => {
+    const size = await showGuides(page);
+    const views = {
+      'zoomed out': LETTERBOXED,
+      '100%': [1300 - size.width / 2, -30 - size.height / 2, size.width, size.height],
+    };
+
+    for (const [name, viewBox] of Object.entries(views)) {
+      await setViewBox(page, viewBox);
+      const offsets = await guideOffsets(page);
+      expect(offsets, name).toHaveLength(2);
+      for (const { axis, offset } of offsets) {
+        expect(Math.abs(offset), `${name}: guide on axis ${axis}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test('dragging a guide saves the canvas coordinate under the pointer', async ({ page }) => {
+    await showGuides(page);
+    await setViewBox(page, LETTERBOXED);
+
+    const drag = await page.evaluate(() => {
+      const guide = document.querySelector('.guide-x');
+      const box = guide.getBoundingClientRect();
+      const ctm = window.canvas.node.getScreenCTM();
+      const from = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      const to = { x: from.x, y: Math.round(ctm.d * 600 + ctm.f) };
+      return {
+        from,
+        to,
+        grabsGuide: document.elementFromPoint(from.x, from.y) === guide,
+        expected: (to.y - ctm.f) / ctm.d,
+        pixelsPerUnit: ctm.d,
+      };
+    });
+    expect(drag.grabsGuide).toBe(true);
+
+    await page.mouse.move(drag.from.x, drag.from.y);
+    await page.mouse.down();
+    await page.mouse.move(drag.to.x, drag.to.y, { steps: 5 });
+    await page.mouse.up();
+
+    const saved = await page.evaluate(() => window.rulerGuides.getGuides().find(g => g.axis === 'x').position);
+    expect(Math.abs(saved - drag.expected) * drag.pixelsPerUnit).toBeLessThanOrEqual(1);
+  });
+});
+
 test.describe('clipboard paste (visionboard-185)', () => {
   test('pasting an image selects it once the async add resolves', async ({ page }) => {
     const before = await page.evaluate(() => {

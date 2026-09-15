@@ -299,64 +299,55 @@ function getTickInterval(scale) {
 }
 
 /**
- * Convert screen X coordinate to canvas X coordinate
+ * Map a point through the SVG screen CTM, which carries the viewBox scale and
+ * the preserveAspectRatio letterbox offset. The SVG fills the whole canvas
+ * container, under the rulers too, so the ruler size is not part of the mapping.
+ * @param {number} x
+ * @param {number} y
+ * @param {boolean} toCanvas - true maps client to canvas, false canvas to client
+ * @returns {{ x: number, y: number }|null}
+ */
+function mapThroughScreenCTM(x, y, toCanvas) {
+    const svg = window.canvasCore?.getCanvas?.()?.node;
+    const ctm = svg?.getScreenCTM();
+    if (!ctm) return null;
+
+    const point = svg.createSVGPoint();
+    point.x = x;
+    point.y = y;
+    return point.matrixTransform(toCanvas ? ctm.inverse() : ctm);
+}
+
+/**
+ * Convert client X coordinate to canvas X coordinate
  * @param {number} screenX
  * @returns {number}
  */
 function screenToCanvasX(screenX) {
-    const canvas = window.canvasCore?.getCanvas?.();
-    if (!canvas) return 0;
-
-    const canvasContainer = document.querySelector('.canvas-container');
-    const rect = canvasContainer.getBoundingClientRect();
-    const vb = canvas.viewbox();
-
-    const x = screenX - rect.left - RULER_SIZE;
-    const canvasWidth = rect.width - RULER_SIZE;
-
-    return vb.x + (x / canvasWidth) * vb.width;
+    return mapThroughScreenCTM(screenX, 0, true)?.x ?? 0;
 }
 
 /**
- * Convert screen Y coordinate to canvas Y coordinate
+ * Convert client Y coordinate to canvas Y coordinate
  * @param {number} screenY
  * @returns {number}
  */
 function screenToCanvasY(screenY) {
-    const canvas = window.canvasCore?.getCanvas?.();
-    if (!canvas) return 0;
-
-    const canvasContainer = document.querySelector('.canvas-container');
-    const rect = canvasContainer.getBoundingClientRect();
-    const vb = canvas.viewbox();
-
-    const y = screenY - rect.top - RULER_SIZE;
-    const canvasHeight = rect.height - RULER_SIZE;
-
-    return vb.y + (y / canvasHeight) * vb.height;
+    return mapThroughScreenCTM(0, screenY, true)?.y ?? 0;
 }
 
 /**
- * Convert canvas coordinate to screen position
+ * Convert a canvas coordinate to a position inside the guides container
  * @param {number} canvasX
  * @param {number} canvasY
  * @returns {{ x: number, y: number }}
  */
 function canvasToScreen(canvasX, canvasY) {
-    const canvas = window.canvasCore?.getCanvas?.();
-    if (!canvas) return { x: 0, y: 0 };
+    const client = mapThroughScreenCTM(canvasX, canvasY, false);
+    if (!client || !guidesContainer) return { x: 0, y: 0 };
 
-    const canvasContainer = document.querySelector('.canvas-container');
-    const rect = canvasContainer.getBoundingClientRect();
-    const vb = canvas.viewbox();
-
-    const canvasWidth = rect.width - RULER_SIZE;
-    const canvasHeight = rect.height - RULER_SIZE;
-
-    return {
-        x: RULER_SIZE + ((canvasX - vb.x) / vb.width) * canvasWidth,
-        y: RULER_SIZE + ((canvasY - vb.y) / vb.height) * canvasHeight
-    };
+    const origin = guidesContainer.getBoundingClientRect();
+    return { x: client.x - origin.left, y: client.y - origin.top };
 }
 
 /**
