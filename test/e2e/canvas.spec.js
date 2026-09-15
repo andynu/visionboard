@@ -793,12 +793,64 @@ test.describe('Canvas Navigation', () => {
 
         await page.screenshot({ path: 'test-results/sidebar-open.png' });
 
-        // Click close button
-        const closeBtn = page.locator('#sidebar-close');
-        await closeBtn.click();
+        // The toggle is also the close control
+        await sidebarToggle.click();
         await page.waitForTimeout(300);
 
         await expect(sidebar).not.toHaveClass(/open/);
+    });
+
+    for (const width of [1280, 390]) {
+        test(`at ${width}px two clicks on the Navigator toggle's spot open and close the sidebar`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 844 });
+            await page.addStyleTag({ content: '.sidebar { transition: none !important; }' });
+            const sidebar = page.locator('#sidebar');
+            const toggle = page.locator('#sidebar-toggle');
+
+            await expect(toggle).toHaveAttribute('aria-controls', 'sidebar');
+            await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+            const closed = await toggle.boundingBox();
+            const x = closed.x + closed.width / 2;
+            const y = closed.y + closed.height / 2;
+
+            await page.mouse.click(x, y);
+            await expect(sidebar).toHaveClass(/\bopen\b/);
+            await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+            await expect(toggle).toHaveAttribute('aria-label', 'Hide canvas navigator');
+            expect(await toggle.boundingBox()).toEqual(closed);
+            const uncovered = await page.evaluate(([px, py]) =>
+                document.getElementById('sidebar-toggle').contains(document.elementFromPoint(px, py)), [x, y]);
+            expect(uncovered).toBe(true);
+
+            await page.mouse.click(x, y);
+            await expect(sidebar).not.toHaveClass(/\bopen\b/);
+            await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+            await expect(toggle).toHaveAttribute('aria-label', 'Show canvas navigator');
+        });
+    }
+
+    test('the open Navigator starts below the header and has no close button of its own', async ({ page }) => {
+        await page.addStyleTag({ content: '.sidebar { transition: none !important; }' });
+        await page.locator('#sidebar-toggle').click();
+        await expect(page.locator('#sidebar')).toHaveClass(/\bopen\b/);
+
+        const header = await page.locator('.header').boundingBox();
+        const sidebar = await page.locator('#sidebar').boundingBox();
+        expect(sidebar.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+        await expect(page.locator('#sidebar-close')).toHaveCount(0);
+    });
+
+    test('navigating from the Navigator at phone width closes it and resets the toggle', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.addStyleTag({ content: '.sidebar { transition: none !important; }' });
+        const toggle = page.locator('#sidebar-toggle');
+        await toggle.click();
+        await expect(page.locator('#sidebar')).toHaveClass(/\bopen\b/);
+
+        await page.locator('#canvas-tree .tree-node:not([data-canvas-id="main"]) > .tree-item').first().click();
+
+        await expect(page.locator('#sidebar')).not.toHaveClass(/\bopen\b/);
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     });
 
     test('breadcrumb shows current canvas', async ({ page }) => {

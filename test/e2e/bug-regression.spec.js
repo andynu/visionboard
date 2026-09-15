@@ -1082,6 +1082,7 @@ test.describe('Canvas Navigator navigates on the first click and renames through
     await page.keyboard.press('F2');
 
     await expect(page.locator('#sidebar')).toHaveClass(/\bopen\b/);
+    await expect(page.locator('#sidebar-toggle')).toHaveAttribute('aria-expanded', 'true');
     const input = row(page, CHILD).locator('.tree-rename-input');
     await expect(input).toBeVisible();
     await expect(input).toBeFocused();

@@ -16,7 +16,12 @@
     <div class="app-container">
         <header class="header">
             <div class="header-left">
-                <button id="sidebar-toggle" class="sidebar-toggle"><i class="fas fa-bars"></i></button>
+                <button id="sidebar-toggle" class="sidebar-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="Show canvas navigator" title="Show canvas navigator">
+                    <svg class="sidebar-toggle-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                        <rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.25" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                        <line x1="7.75" y1="3.75" x2="7.75" y2="16.25" stroke="currentColor" stroke-width="1.5"/>
+                    </svg>
+                </button>
                 <nav class="breadcrumb" id="breadcrumb">
                     <span class="breadcrumb-item active">Main Canvas</span>
                 </nav>
@@ -98,7 +103,6 @@
                 <div class="sidebar-header">
                     <h3>Canvas Navigator</h3>
                     <button id="sidebar-new-canvas-btn" class="sidebar-new-canvas" title="Create new canvas"><i class="fas fa-plus"></i></button>
-                    <button id="sidebar-close" class="sidebar-close"><i class="fas fa-times"></i></button>
                 </div>
                 <div class="tree-container">
                     <div id="canvas-tree" class="canvas-tree">

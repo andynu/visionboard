@@ -13,24 +13,28 @@ function initializeTreeNav() {
 function setupSidebarToggle() {
     const sidebarToggle = document.getElementById('sidebar-toggle');
     const sidebar = document.getElementById('sidebar');
-    const sidebarClose = document.getElementById('sidebar-close');
-    
+
     sidebarToggle.addEventListener('click', () => {
-        sidebar.classList.toggle('open');
+        setSidebarOpen(!sidebar.classList.contains('open'));
     });
-    
-    sidebarClose.addEventListener('click', () => {
-        sidebar.classList.remove('open');
-    });
-    
+
     // Close sidebar when clicking outside
     document.addEventListener('click', (event) => {
-        if (!sidebar.contains(event.target) && 
-            !sidebarToggle.contains(event.target) && 
+        if (!sidebar.contains(event.target) &&
+            !sidebarToggle.contains(event.target) &&
             sidebar.classList.contains('open')) {
-            sidebar.classList.remove('open');
+            setSidebarOpen(false);
         }
     });
+}
+
+function setSidebarOpen(open) {
+    const sidebarToggle = document.getElementById('sidebar-toggle');
+    const label = open ? 'Hide canvas navigator' : 'Show canvas navigator';
+    document.getElementById('sidebar').classList.toggle('open', open);
+    sidebarToggle.setAttribute('aria-expanded', String(open));
+    sidebarToggle.setAttribute('aria-label', label);
+    sidebarToggle.title = label;
 }
 
 function setupTreeEventListeners() {
@@ -301,7 +305,7 @@ async function renameCanvasRow(canvasId) {
         expandAncestors(canvasId);
         renderTree();
     }
-    document.getElementById('sidebar').classList.add('open');
+    setSidebarOpen(true);
 
     const label = document.querySelector(
         `#canvas-tree .tree-node[data-canvas-id="${CSS.escape(canvasId)}"] > .tree-item > .tree-label`
@@ -337,7 +341,7 @@ async function showCanvas(canvasId, pushHistory) {
         
         // Close sidebar on mobile
         if (window.innerWidth < 768) {
-            document.getElementById('sidebar').classList.remove('open');
+            setSidebarOpen(false);
         }
     } catch (error) {
         console.error('Error switching canvas:', error);
