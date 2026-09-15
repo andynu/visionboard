@@ -6,6 +6,7 @@ const CONFIG = {
   canvas: {
     defaultViewBox: { x: 0, y: 0, width: 1920, height: 1080 },
     initialViewBox: { x: -500, y: -300, width: 2420, height: 1380 },
+    panClickSlop: 4, // Screen pixels a Shift+pan from an element may move and still count as a click
   },
 
   // Zoom settings

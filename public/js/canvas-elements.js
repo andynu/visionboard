@@ -150,10 +150,6 @@ function addRectangleToCanvas(rectangleData, canvas, currentCanvas) {
 function setupElementInteraction(element, canvas, resizeHandles) {
     // Click to select (with modifier key support)
     element.on('click', (event) => {
-        // If hand tool + Shift, let click bubble for panning
-        if (event.shiftKey && window.toolManager?.getActiveTool()?.name === 'hand') {
-            return;
-        }
         event.stopPropagation();
         selectElement(element, event);
     });

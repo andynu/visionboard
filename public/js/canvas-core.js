@@ -464,9 +464,20 @@ function showAutosaveNotification(message, type = 'saved') {
 // Canvas panning functionality
 function setupCanvasPanning() {
     const canvasContainer = document.getElementById('canvas');
+    let panStartedOnElement = false;
+    let panMoved = false;
+
+    // A Shift+drag pan that starts on an element ends with a click on it, which would select it
+    function swallowNextClick() {
+        const swallow = (event) => event.stopPropagation();
+        document.addEventListener('click', swallow, { capture: true, once: true });
+        setTimeout(() => document.removeEventListener('click', swallow, true), 0);
+    }
 
     function startPanning(event) {
         isPanning = true;
+        panStartedOnElement = false;
+        panMoved = false;
 
         // Get initial mouse position in screen coordinates
         panStart.x = event.clientX;
@@ -494,6 +505,7 @@ function setupCanvasPanning() {
             if (isEmptyCanvas || isShiftHandTool) {
                 event.preventDefault();
                 startPanning(event);
+                panStartedOnElement = !isEmptyCanvas;
             }
         }
     });
@@ -528,6 +540,9 @@ function setupCanvasPanning() {
             // Calculate mouse delta in screen coordinates
             const deltaX = event.clientX - panStart.x;
             const deltaY = event.clientY - panStart.y;
+            if (Math.abs(deltaX) > CONFIG.canvas.panClickSlop || Math.abs(deltaY) > CONFIG.canvas.panClickSlop) {
+                panMoved = true;
+            }
 
             // Convert screen delta to SVG coordinates
             const scaleX = viewBoxStart.width / canvasContainer.clientWidth;
@@ -544,6 +559,9 @@ function setupCanvasPanning() {
     document.addEventListener('mouseup', () => {
         if (isPanning) {
             isPanning = false;
+            if (panStartedOnElement && panMoved) {
+                swallowNextClick();
+            }
             document.body.style.cursor = 'default';
             canvasContainer.style.cursor = 'default';
         }

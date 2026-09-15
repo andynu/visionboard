@@ -204,6 +204,50 @@ test.describe('Selection modifier keys', () => {
 
         expect(await selectedIds(page)).toEqual([second]);
     });
+
+    test('shift+drag from an image pans the canvas without changing the selection', async ({ page }) => {
+        const [first, second] = imageIds;
+        await page.locator(`#${first}`).click();
+
+        const state = () => page.evaluate((elementId) => {
+            const viewbox = window.canvas.viewbox();
+            const element = window.SVG.adopt(document.getElementById(elementId));
+            return { viewX: viewbox.x, viewY: viewbox.y, elementX: element.x(), elementY: element.y() };
+        }, second);
+        const before = await state();
+
+        const box = await page.locator(`#${second}`).boundingBox();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        await page.keyboard.down('Shift');
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 60, y + 40, { steps: 5 });
+        await page.mouse.up();
+        await page.keyboard.up('Shift');
+        const after = await state();
+
+        expect(after.viewX).not.toBeCloseTo(before.viewX);
+        expect([after.elementX, after.elementY]).toEqual([before.elementX, before.elementY]);
+        expect(await selectedIds(page)).toEqual([first]);
+    });
+
+    test('shift+click with a few pixels of pointer jitter still adds to the selection', async ({ page }) => {
+        const [first, second] = imageIds;
+        await page.locator(`#${first}`).click();
+
+        const box = await page.locator(`#${second}`).boundingBox();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        await page.keyboard.down('Shift');
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 2, y + 1);
+        await page.mouse.up();
+        await page.keyboard.up('Shift');
+
+        expect(await selectedIds(page)).toEqual([first, second]);
+    });
 });
 
 test.describe('Resize Handles', () => {
