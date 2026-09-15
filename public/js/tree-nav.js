@@ -94,6 +94,7 @@ async function loadTreeData() {
             
             // Load the canvas and update UI
             await window.canvasCore.loadCanvas(currentCanvasId);
+            expandAncestors(currentCanvasId);
             renderTree();
             updateBreadcrumb();
         } else {
@@ -253,6 +254,13 @@ function toggleNode(canvasId) {
     renderTree();
 }
 
+// Expanded on switch rather than in renderTree, so a chevron can still collapse
+// an ancestor of the current canvas.
+function expandAncestors(canvasId) {
+    if (!treeData) return;
+    getCanvasPath(canvasId).slice(0, -1).forEach(id => expandedNodes.add(id));
+}
+
 async function switchToCanvas(canvasId) {
     return switchToCanvasInternal(canvasId, true);
 }
@@ -267,6 +275,7 @@ async function switchToCanvasInternal(canvasId, pushHistory = true) {
             window.undoRedoManager.clearHistory();
         }
 
+        expandAncestors(canvasId);
         renderTree(); // Re-render to update active state
         updateBreadcrumb();
         
@@ -394,9 +403,6 @@ async function createNewCanvas(name, parentId = null) {
         
         // Reload tree and switch to new canvas
         await loadTreeData();
-        if (parentId) {
-            expandedNodes.add(parentId);
-        }
         switchToCanvas(canvas.id);
         
     } catch (error) {

@@ -317,3 +317,83 @@ test.describe('canvas background dialog (visionboard-brn)', () => {
     await expect(dialog).toHaveCount(0);
   });
 });
+
+test.describe('Canvas Navigator reveals the current canvas (visionboard-ou6)', () => {
+  // The served tree nests Fixed Folder under Child Canvas, and main.json holds a
+  // folder card targeting Fixed Folder. Writes are answered in the browser so
+  // nothing reaches storage.
+  const CHILD = '7da80994-8fbf-4ea5-a7ff-d893a6981e48';
+  const GRANDCHILD = 'a3816d10-1e58-4887-bf18-235f71195c81';
+  const nestedTree = {
+    rootCanvases: ['main'],
+    canvases: {
+      main: { name: 'Main Canvas', children: [CHILD], parent: null },
+      [CHILD]: { name: 'Child Canvas', children: [GRANDCHILD], parent: 'main' },
+      [GRANDCHILD]: { name: 'Fixed Folder', children: [], parent: CHILD },
+    },
+  };
+
+  const activeRow = (page) => page.locator('#canvas-tree .tree-item.active');
+  const chevron = (page, canvasId) =>
+    page.locator(`#canvas-tree .tree-node[data-canvas-id="${canvasId}"] > .tree-item > .tree-expand`);
+
+  async function open(page, canvasId, name) {
+    await page.goto(`/?canvas=${canvasId}`);
+    await expect(page.locator('#breadcrumb .breadcrumb-item.active')).toContainText(name);
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/**', (route) => {
+      const request = route.request();
+      if (request.method() !== 'GET') return route.fulfill({ json: {} });
+      if (new URL(request.url()).pathname === '/api/tree') return route.fulfill({ json: nestedTree });
+      return route.fallback();
+    });
+  });
+
+  test('opening a folder card expands the ancestors of the canvas it opens', async ({ page }) => {
+    await open(page, 'main', 'Main Canvas');
+    await expect(page.locator('#canvas-tree .tree-item', { hasText: 'Fixed Folder' })).toBeHidden();
+
+    await page.waitForFunction((target) => Array.from(document.querySelectorAll('.folder-element'))
+      .some(node => window.SVG.adopt(node).data('elementData').targetCanvasId === target), GRANDCHILD);
+    await page.evaluate((target) => {
+      const card = Array.from(document.querySelectorAll('.folder-element'))
+        .find(node => window.SVG.adopt(node).data('elementData').targetCanvasId === target);
+      card.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    }, GRANDCHILD);
+    await expect(page.locator('#breadcrumb .breadcrumb-item.active')).toContainText('Fixed Folder');
+
+    await expect(activeRow(page)).toHaveCount(1);
+    await expect(activeRow(page)).toContainText('Fixed Folder');
+    await expect(activeRow(page)).toBeVisible();
+  });
+
+  test('loading a nested canvas from the URL expands its ancestors', async ({ page }) => {
+    await open(page, GRANDCHILD, 'Fixed Folder');
+
+    await expect(activeRow(page)).toHaveCount(1);
+    await expect(activeRow(page)).toContainText('Fixed Folder');
+    await expect(activeRow(page)).toBeVisible();
+  });
+
+  test('the breadcrumb and Back re-expand an ancestor the user collapsed', async ({ page }) => {
+    await open(page, GRANDCHILD, 'Fixed Folder');
+
+    // A chevron collapse of the current canvas's ancestor holds until the next switch.
+    await chevron(page, 'main').dispatchEvent('click');
+    await expect(activeRow(page)).toBeHidden();
+
+    await page.locator('#breadcrumb .breadcrumb-item', { hasText: 'Child Canvas' }).click();
+    await expect(activeRow(page)).toContainText('Child Canvas');
+    await expect(activeRow(page)).toBeVisible();
+
+    await chevron(page, CHILD).dispatchEvent('click');
+    await expect(page.locator('#canvas-tree .tree-item', { hasText: 'Fixed Folder' })).toBeHidden();
+
+    await page.goBack();
+    await expect(page.locator('#breadcrumb .breadcrumb-item.active')).toContainText('Fixed Folder');
+    await expect(activeRow(page)).toContainText('Fixed Folder');
+    await expect(activeRow(page)).toBeVisible();
+  });
+});
