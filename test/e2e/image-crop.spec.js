@@ -142,7 +142,7 @@ test.describe('cropped image geometry', () => {
       return {
         x: el.x(), y: el.y(), w: el.width(), h: el.height(),
         outline: el._selectionRect.bbox(),
-        handles: window.resizeAPI.getResizeHandles(el).map(h => ({ cx: h.cx(), cy: h.cy() })),
+        handles: window.resizeAPI.getResizeHandles(el).map(h => ({ cx: h.cx(), cy: h.cy(), r: h.attr('r') })),
       };
     });
 
@@ -150,10 +150,12 @@ test.describe('cropped image geometry', () => {
     expect(r.outline.y).toBeCloseTo(r.y + r.h * 0.1, 3);
     expect(r.outline.width).toBeCloseTo(r.w * 0.5, 3);
     expect(r.outline.height).toBeCloseTo(r.h * 0.7, 3);
-    // Handles are ordered nw, ne, sw, se and sit 12 units outside each corner.
-    expect(r.handles[1].cx).toBeCloseTo(r.x + r.w * 0.5 + 12, 3);
-    expect(r.handles[1].cy).toBeCloseTo(r.y + r.h * 0.1 - 12, 3);
-    expect(r.handles[3].cy).toBeCloseTo(r.y + r.h * 0.8 + 12, 3);
+    // Handles are ordered nw, ne, sw, se and sit one handle radius outside each corner.
+    const gap = r.handles[1].r;
+    expect(gap).toBeGreaterThan(0);
+    expect(r.handles[1].cx).toBeCloseTo(r.x + r.w * 0.5 + gap, 3);
+    expect(r.handles[1].cy).toBeCloseTo(r.y + r.h * 0.1 - gap, 3);
+    expect(r.handles[3].cy).toBeCloseTo(r.y + r.h * 0.8 + gap, 3);
   });
 
   test('flipping a cropped image moves the outline to the mirrored visible area', async ({ page }) => {

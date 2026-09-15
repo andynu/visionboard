@@ -397,3 +397,83 @@ test.describe('Canvas Navigator reveals the current canvas (visionboard-ou6)', (
     await expect(activeRow(page)).toBeVisible();
   });
 });
+
+test.describe('resize handles keep their screen size at any zoom (visionboard-i0h)', () => {
+  const imageId = (page) => page.evaluate(() => {
+    window.canvasCore.scheduleAutoSave = () => {};
+    return window.currentCanvas.elements.find(e => e.type === 'image' && !e.crop).id;
+  });
+
+  const select = (page, id) => page.evaluate((elementId) => {
+    window.selectionAPI.clearSelection();
+    window.selectionAPI.selectElement(window.SVG.adopt(document.getElementById(elementId)), window.canvas);
+  }, id);
+
+  // Zoom is screen pixels per board unit, centred on the element.
+  const zoomTo = async (page, id, zoom) => {
+    await page.evaluate(({ elementId, zoom }) => {
+      const el = window.SVG.adopt(document.getElementById(elementId));
+      const container = document.getElementById('canvas');
+      const width = container.clientWidth / zoom;
+      const height = container.clientHeight / zoom;
+      const cx = el.x() + el.width() / 2;
+      const cy = el.y() + el.height() / 2;
+      window.canvas.viewbox(cx - width / 2, cy - height / 2, width, height);
+    }, { elementId: id, zoom });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+  };
+
+  // SE handle geometry in CSS pixels: its diameter, and how far its centre sits
+  // beyond the element's bottom-right corner.
+  const measure = (page, id) => page.evaluate((elementId) => {
+    const el = window.SVG.adopt(document.getElementById(elementId));
+    const handle = window.resizeAPI.getResizeHandles(el)
+      .find(h => h.node.classList.contains('se-resize')).node;
+    const svg = window.canvas.node;
+    const corner = svg.createSVGPoint();
+    corner.x = el.x() + el.width();
+    corner.y = el.y() + el.height();
+    const screenCorner = corner.matrixTransform(svg.getScreenCTM());
+    const box = handle.getBoundingClientRect();
+    return {
+      zoom: svg.getScreenCTM().a,
+      diameter: box.width,
+      offsetX: box.left + box.width / 2 - screenCorner.x,
+      offsetY: box.top + box.height / 2 - screenCorner.y,
+      vectorEffect: getComputedStyle(handle).vectorEffect,
+      radius: window.CONFIG.resizeHandle.radius,
+    };
+  }, id);
+
+  const expectScreenSized = (m, label) => {
+    expect(m.diameter, `${label} diameter at zoom ${m.zoom}`).toBeCloseTo(m.radius * 2, 0);
+    expect(m.offsetX, `${label} x offset at zoom ${m.zoom}`).toBeCloseTo(m.radius, 0);
+    expect(m.offsetY, `${label} y offset at zoom ${m.zoom}`).toBeCloseTo(m.radius, 0);
+    expect(m.vectorEffect, `${label} stroke`).toBe('non-scaling-stroke');
+  };
+
+  test('handles of the selected element follow the view as it zooms and the window resizes', async ({ page }) => {
+    const id = await imageId(page);
+    await select(page, id);
+
+    for (const zoom of [0.25, 1, 4]) {
+      await zoomTo(page, id, zoom);
+      expectScreenSized(await measure(page, id), 'selected');
+    }
+
+    // The board rescales with the window without a viewBox change.
+    await page.setViewportSize({ width: 900, height: 600 });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    const resized = await measure(page, id);
+    expect(resized.zoom).not.toBeCloseTo(4, 1);
+    expectScreenSized(resized, 'after window resize');
+  });
+
+  test('an element selected after zooming shows handles sized for the current view', async ({ page }) => {
+    const id = await imageId(page);
+    await page.evaluate(() => window.selectionAPI.clearSelection());
+    await zoomTo(page, id, 4);
+    await select(page, id);
+    expectScreenSized(await measure(page, id), 'newly selected');
+  });
+});

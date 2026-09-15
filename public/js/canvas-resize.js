@@ -22,6 +22,7 @@ function createResizeHandles(element, canvas) {
             .addClass(`resize-handle ${corner}-resize`)
             .fill('#ffffff')
             .stroke({ color: '#007AFF', width: 3 })
+            .attr('vector-effect', 'non-scaling-stroke')
             .attr('style', `cursor: ${corner}-resize`);
     });
 
@@ -62,6 +63,13 @@ function getResizeHandles(element) {
     }).filter(h => h) : [];
 }
 
+// Handles live in board units on the root SVG, so their radius and corner
+// offset are scaled by this to keep a constant size on screen at any zoom.
+function boardUnitsPerScreenPixel(svgNode) {
+    const ctm = svgNode && svgNode.getScreenCTM();
+    return ctm && ctm.a ? 1 / ctm.a : 1;
+}
+
 function updateResizeHandles(element, handles) {
     if (!handles || !Array.isArray(handles) || handles.length < 4) return;
 
@@ -81,13 +89,14 @@ function updateResizeHandles(element, handles) {
         box = window.cropGeometry.visibleBox(box, elementData.crop, elementData.flipH, elementData.flipV);
     }
     const { x, y, width, height } = box;
-    const handleOffset = 12; // Match the handleRadius from createResizeHandles
+    const radius = CONFIG.resizeHandle.radius * boardUnitsPerScreenPixel(handles[0].node.ownerSVGElement);
+    handles.forEach(handle => handle.attr('r', radius));
 
-    // Position each handle at the corners using SVG coordinates
-    handles[0].center(x - handleOffset, y - handleOffset); // nw
-    handles[1].center(x + width + handleOffset, y - handleOffset); // ne
-    handles[2].center(x - handleOffset, y + height + handleOffset); // sw
-    handles[3].center(x + width + handleOffset, y + height + handleOffset); // se
+    // Each handle sits one radius outside its corner
+    handles[0].center(x - radius, y - radius); // nw
+    handles[1].center(x + width + radius, y - radius); // ne
+    handles[2].center(x - radius, y + height + radius); // sw
+    handles[3].center(x + width + radius, y + height + radius); // se
 }
 
 function setupResizeHandle(handle, element, corner, canvas) {
@@ -299,6 +308,17 @@ function resizeElement(element, corner, deltaX, deltaY, startData) {
         }
     }
 }
+
+// A zoom or window resize changes how big a board unit is on screen. Only the
+// selection can show handles; the rest are redrawn when they are shown.
+function redrawSelectedHandles() {
+    if (!window.selectionAPI) return;
+    window.selectionAPI.getSelectedElements().forEach(element => {
+        updateResizeHandles(element, getResizeHandles(element));
+    });
+}
+window.addEventListener('viewBoxChanged', redrawSelectedHandles);
+window.addEventListener('resize', redrawSelectedHandles);
 
 // Export for use by other modules
 window.resizeAPI = {

@@ -66,6 +66,11 @@ function toggleClass(element, className, add) {
 function toggleResizeHandles(element, show) {
     const handlesIds = getHandlesIds(element);
     if (handlesIds) {
+        // Hidden handles are not redrawn when the view zooms
+        if (show && window.resizeAPI) {
+            const svgElement = element.attr ? element : SVG.adopt(element);
+            window.resizeAPI.updateResizeHandles(svgElement, window.resizeAPI.getResizeHandles(svgElement));
+        }
         const ids = handlesIds.split(',');
         ids.forEach(id => {
             const handle = document.getElementById(id);
