@@ -35,10 +35,10 @@ function createTooltipElement() {
  * Attach global listeners for drag/resize state
  */
 function attachGlobalListeners() {
-    // Hide tooltip during drag operations
+    // Capture phase: element mousedown handlers stop propagation when a drag starts
     document.addEventListener('mousedown', () => {
         hideTooltip();
-    });
+    }, true);
 
     // Also listen for resize start
     window.addEventListener('resizeStart', hideTooltip);
@@ -164,7 +164,7 @@ function scheduleTooltip(svgElement, event) {
     }
 
     // Don't show tooltip during drag/resize
-    if (window.resizeAPI?.getIsResizing?.()) return;
+    if (window.resizeAPI?.getIsResizing?.() || window.elementsAPI?.getIsDragging?.()) return;
 
     tooltipTimeout = setTimeout(() => {
         showTooltip(svgElement, event);
