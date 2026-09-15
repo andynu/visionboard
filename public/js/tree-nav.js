@@ -142,12 +142,10 @@ function renderTreeNode(canvasId, level) {
         expandButton.className += ' no-children';
     }
     
-    // Icon
+    // Every child canvas is a folder card on its parent's board, so it is a
+    // folder here too; the chevron shows whether it has children.
     const icon = document.createElement('i');
-    icon.className = `tree-icon fas ${canvasInfo.children.length > 0 ? 'fa-folder' : 'fa-file'}`;
-    if (canvasId === 'main') {
-        icon.className = 'tree-icon fas fa-home';
-    }
+    icon.className = `tree-icon fas ${canvasIconClass(canvasId)}`;
     
     // Label
     const label = document.createElement('span');
@@ -329,16 +327,9 @@ function updateBreadcrumb() {
         const isActive = index === path.length - 1;
         item.className = `breadcrumb-item ${isActive ? 'active' : ''}`;
         
-        // Add icon based on position and type
         const icon = document.createElement('i');
         icon.style.marginRight = '0.25rem';
-        if (canvasId === 'main') {
-            icon.className = 'fas fa-home'; // Home icon for main canvas
-        } else if (canvasInfo.children.length > 0) {
-            icon.className = 'fas fa-folder'; // Folder icon for containers
-        } else {
-            icon.className = 'fas fa-file'; // Document icon for leaves
-        }
+        icon.className = `fas ${canvasIconClass(canvasId)}`;
         
         const label = document.createElement('span');
         label.textContent = canvasInfo.name;
@@ -374,6 +365,10 @@ function updateBreadcrumb() {
         childrenIndicator.title = 'This canvas has child canvases';
         breadcrumb.appendChild(childrenIndicator);
     }
+}
+
+function canvasIconClass(canvasId) {
+    return canvasId === 'main' ? 'fa-home' : 'fa-folder';
 }
 
 function getCanvasPath(canvasId) {

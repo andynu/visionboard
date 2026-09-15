@@ -882,3 +882,60 @@ test.describe('Canvas Navigator rename input stays inside its row (visionboard-3
     expect(after.inputRight).toBeCloseTo(label.right, 0);
   });
 });
+
+test.describe('every child canvas reads as a folder in the Navigator and breadcrumb (visionboard-w1v)', () => {
+  // Fixed Folder has no children in the served tree, and main.json holds a
+  // folder card targeting it. Writes are answered in the browser.
+  const CHILD = '7da80994-8fbf-4ea5-a7ff-d893a6981e48';
+  const LEAF = 'a3816d10-1e58-4887-bf18-235f71195c81';
+  const tree = {
+    rootCanvases: ['main'],
+    canvases: {
+      main: { name: 'Main Canvas', children: [CHILD], parent: null },
+      [CHILD]: { name: 'Child Canvas', children: [LEAF], parent: 'main' },
+      [LEAF]: { name: 'Fixed Folder', children: [], parent: CHILD },
+    },
+  };
+
+  const treeIcon = (page, canvasId) =>
+    page.locator(`#canvas-tree .tree-node[data-canvas-id="${canvasId}"] > .tree-item > .tree-icon`);
+  const crumbIcon = (page, name) =>
+    page.locator('#breadcrumb .breadcrumb-item', { hasText: name }).locator('i');
+
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/**', (route) => {
+      const request = route.request();
+      if (request.method() !== 'GET') return route.fulfill({ json: {} });
+      if (new URL(request.url()).pathname === '/api/tree') return route.fulfill({ json: tree });
+      return route.fallback();
+    });
+  });
+
+  test('a canvas with no children shows a folder in the tree and Layers, like its board card', async ({ page }) => {
+    await page.goto('/?canvas=main');
+    await expect(page.locator('#breadcrumb .breadcrumb-item.active')).toContainText('Main Canvas');
+    await page.waitForFunction(() => window.currentCanvas && window.layersPanel);
+
+    const cardId = await page.evaluate((target) => window.currentCanvas.elements
+      .find(e => e.type === 'folder' && e.targetCanvasId === target).id, LEAF);
+    await expect(page.locator(`#${cardId}.folder-element`)).toHaveCount(1);
+
+    await page.evaluate(() => window.layersPanel.open());
+    await expect(page.locator(`.layer-item[data-element-id="${cardId}"] .layer-icon i`)).toHaveClass(/\bfa-folder\b/);
+
+    await expect(treeIcon(page, 'main')).toHaveClass(/\bfa-home\b/);
+    await expect(treeIcon(page, CHILD)).toHaveClass(/\bfa-folder\b/);
+    await expect(treeIcon(page, LEAF)).toHaveClass(/\bfa-folder\b/);
+    await expect(page.locator('#canvas-tree .fa-file')).toHaveCount(0);
+  });
+
+  test('the breadcrumb shows a folder for a canvas with no children', async ({ page }) => {
+    await page.goto(`/?canvas=${LEAF}`);
+    await expect(page.locator('#breadcrumb .breadcrumb-item.active')).toContainText('Fixed Folder');
+
+    await expect(crumbIcon(page, 'Main Canvas')).toHaveClass(/\bfa-home\b/);
+    await expect(crumbIcon(page, 'Child Canvas')).toHaveClass(/\bfa-folder\b/);
+    await expect(crumbIcon(page, 'Fixed Folder')).toHaveClass(/\bfa-folder\b/);
+    await expect(page.locator('#breadcrumb .fa-file')).toHaveCount(0);
+  });
+});
