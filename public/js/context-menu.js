@@ -965,17 +965,14 @@ function applyFolderColor(folderElement, elementData, fill, stroke) {
     // Update element data
     elementData.fill = fill;
     elementData.stroke = stroke;
-    folderElement.data('elementData', elementData);
+    writeElementData(folderElement, elementData);
 
     // Update visual - find the rect inside the group
-    const rect = folderElement.find('rect').first();
+    const rect = folderElement.select('rect').first();
     if (rect) {
         rect.fill(fill);
         rect.stroke(stroke);
     }
-
-    // Save current canvas
-    window.canvasCore.saveCurrentCanvas();
 }
 
 /**

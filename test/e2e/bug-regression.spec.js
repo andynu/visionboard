@@ -1146,3 +1146,38 @@ test.describe('Canvas Navigator navigates on the first click and renames through
     await expect(menuLabels(page)).toHaveText(['New child canvas']);
   });
 });
+
+test.describe('folder color and rectangle style apply from the canvas context menu (visionboard-c91)', () => {
+  const FOLDER = 'element-fpib3fjlq';
+  const menuItem = (page, label) => page.locator('#context-menu .context-menu-item', { hasText: label });
+  const elementData = (page, id) => page.evaluate((elementId) => window.currentCanvas.elements.find((e) => e.id === elementId), id);
+
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/**', (route) =>
+      route.request().method() === 'GET' ? route.fallback() : route.fulfill({ json: {} })
+    );
+    await page.evaluate(() => {
+      window.autosaves = 0;
+      window.canvasCore.scheduleAutoSave = () => { window.autosaves++; };
+    });
+  });
+
+  test('Change Color recolors the folder and its canvas data', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.locator(`[id="${FOLDER}"]`).click({ button: 'right' });
+    await menuItem(page, 'Change Color').click();
+    const picker = page.locator('.folder-color-picker-dialog');
+    await picker.locator('.folder-color-preset', { hasText: 'Blue' }).click();
+    await picker.locator('.modal-ok').click();
+
+    await expect(picker).toHaveCount(0);
+    const background = page.locator(`[id="${FOLDER}"] > rect`).first();
+    await expect(background).toHaveAttribute('fill', /^#e3f2fd$/i);
+    await expect(background).toHaveAttribute('stroke', /^#2196f3$/i);
+    expect(await elementData(page, FOLDER)).toMatchObject({ fill: '#E3F2FD', stroke: '#2196F3' });
+    expect(await page.evaluate(() => window.autosaves)).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
+});
