@@ -150,11 +150,13 @@ function createLayerItem(element) {
             <i class="far ${isVisible ? 'fa-eye' : 'fa-eye-slash'}"></i>
         </button>
         ${getLayerIcon(element)}
-        <span class="layer-name">${getLayerName(element)}</span>
+        <span class="layer-name"></span>
         <button class="layer-lock ${isLocked ? 'locked' : ''}" title="${isLocked ? 'Unlock' : 'Lock'}">
             <i class="fas ${isLocked ? 'fa-lock' : 'fa-lock-open'}"></i>
         </button>
     `;
+    // Image names come from the user's file names, so they are text, not markup.
+    item.querySelector('.layer-name').textContent = getLayerName(element);
 
     // Click to select
     item.addEventListener('click', (e) => {

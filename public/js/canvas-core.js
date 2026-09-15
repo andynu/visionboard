@@ -660,6 +660,9 @@ async function addImageFromFile(fileInfo, x = 100, y = 100) {
         zIndex: currentCanvas.elements.length + 1
     };
 
+    const name = window.imageName.nameFromUpload(fileInfo.originalName);
+    if (name) imageData.name = name;
+
     currentCanvas.elements.push(imageData);
 
     // Add immediately with default size

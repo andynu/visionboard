@@ -73,11 +73,10 @@ function showTooltip(svgElement, event) {
 
     // Extra info based on element type
     let extraInfo = '';
-    if (elementData.type === 'image' && elementData.src) {
-        // Extract filename from URL
-        const parts = elementData.src.split('/');
-        const filename = parts[parts.length - 1];
-        extraInfo = filename.length > 25 ? filename.substring(0, 25) + '...' : filename;
+    if (elementData.type === 'image' && (elementData.name || elementData.src)) {
+        // Images uploaded before names were kept fall back to the stored filename
+        const label = elementData.name || elementData.src.split('/').pop();
+        extraInfo = label.length > 25 ? label.substring(0, 25) + '...' : label;
     } else if (elementData.type === 'folder') {
         extraInfo = elementData.label || 'Folder';
     } else if (elementData.type === 'group') {
