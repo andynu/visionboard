@@ -1392,3 +1392,70 @@ test.describe('breadcrumb child count reads as text and crumb hover follows the 
     });
   }
 });
+
+test.describe('the header gives the title\'s width to the breadcrumb (visionboard-92g)', () => {
+  // A four-level path whose full crumbs are wider than the header can give them.
+  // Only Child Canvas and Fixed Folder exist on disk. Writes are answered in the browser.
+  const CHILD = '7da80994-8fbf-4ea5-a7ff-d893a6981e48';
+  const LEAF = 'a3816d10-1e58-4887-bf18-235f71195c81';
+  const MIDDLE = '00000000-0000-4000-8000-000000000092';
+  const GRANDCHILD = '00000000-0000-4000-8000-000000000093';
+  const tree = {
+    rootCanvases: ['main'],
+    canvases: {
+      main: { name: 'Main Canvas', children: [CHILD], parent: null },
+      [CHILD]: { name: 'Kitchen Remodel', children: [MIDDLE], parent: 'main' },
+      [MIDDLE]: { name: 'Cabinet Hardware', children: [LEAF], parent: CHILD },
+      [LEAF]: { name: 'Brass Drawer Pulls', children: [GRANDCHILD], parent: MIDDLE },
+      [GRANDCHILD]: { name: 'Knobs', children: [], parent: LEAF },
+    },
+  };
+
+  const box = (page, selector) => page.locator(selector).first().boundingBox();
+
+  async function open(page, width) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/?canvas=${LEAF}`);
+    await expect(page.locator('#breadcrumb .breadcrumb-item')).toHaveCount(4);
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/**', (route) => {
+      const request = route.request();
+      if (request.method() !== 'GET') return route.fulfill({ json: {} });
+      if (new URL(request.url()).pathname === '/api/tree') return route.fulfill({ json: tree });
+      return route.fallback();
+    });
+  });
+
+  test('the header reads Navigator toggle, breadcrumb, toolbar, with no title', async ({ page }) => {
+    await open(page, 1280);
+
+    await expect(page.locator('.header').getByRole('heading')).toHaveCount(0);
+    const order = await page.locator('.header').evaluate((header) =>
+      [...header.querySelectorAll('#sidebar-toggle, #breadcrumb, .toolbar')].map((node) => node.id || node.className));
+    expect(order).toEqual(['sidebar-toggle', 'breadcrumb', 'toolbar']);
+    await expect(page.locator('.toolbar #layers-btn')).toHaveCount(1);
+  });
+
+  test('the breadcrumb runs from the Navigator toggle to the toolbar at 1280px', async ({ page }) => {
+    await open(page, 1280);
+
+    const toggle = await box(page, '#sidebar-toggle');
+    const breadcrumb = await box(page, '#breadcrumb');
+    const toolbar = await box(page, '.toolbar');
+    expect(breadcrumb.x - (toggle.x + toggle.width)).toBeLessThanOrEqual(16.5);
+    expect(Math.abs(breadcrumb.x + breadcrumb.width - toolbar.x)).toBeLessThanOrEqual(1);
+  });
+
+  for (const width of [1280, 1024, 390]) {
+    test(`a long path keeps the page and toolbar inside a ${width}px window`, async ({ page }) => {
+      await open(page, width);
+
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(scrollWidth).toBeLessThanOrEqual(width);
+      const toolbar = await box(page, '.toolbar');
+      expect(toolbar.x + toolbar.width).toBeLessThanOrEqual(width);
+    });
+  }
+});

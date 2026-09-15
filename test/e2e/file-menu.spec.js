@@ -74,7 +74,7 @@ test.describe('File menu in the toolbar (visionboard-qb8)', () => {
     await fileButton(page).click();
     await expect(fileButton(page)).toHaveAttribute('aria-expanded', 'true');
 
-    await page.locator('.header h1').click();
+    await page.locator('#breadcrumb .breadcrumb-item.active').click();
 
     await expect(menu(page)).toBeHidden();
     await expect(fileButton(page)).toHaveAttribute('aria-expanded', 'false');

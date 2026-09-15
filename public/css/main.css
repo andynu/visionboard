@@ -80,12 +80,9 @@ body {
     align-items: center;
     gap: 1rem;
     flex: 1;
-}
-
-.header h1 {
-    font-size: 1.5rem;
-    color: #333;
-    margin: 0;
+    /* Without these the breadcrumb's full path width pushes the toolbar off screen. */
+    min-width: 0;
+    max-width: 100%;
 }
 
 .sidebar-toggle {
@@ -112,7 +109,6 @@ body {
     padding: 0.5rem 0.75rem;
     border-radius: 6px;
     border: 1px solid #e9ecef;
-    max-width: 400px;
     overflow: hidden;
 }
 
@@ -1139,10 +1135,6 @@ body {
         gap: 0.5rem;
     }
 
-    .header h1 {
-        font-size: 1.25rem;
-    }
-
     .toolbar {
         justify-content: center;
         flex-wrap: wrap;
@@ -1244,10 +1236,6 @@ body {
         padding: 0.5rem 1rem;
     }
 
-    .header h1 {
-        font-size: 1.1rem;
-    }
-
     .toolbar button {
         width: 30px;
         height: 30px;
@@ -1271,10 +1259,6 @@ body {
     .header {
         background: #1c1c1e;
         border-bottom-color: rgba(255, 255, 255, 0.08);
-    }
-
-    .header h1 {
-        color: #fff;
     }
 
     .breadcrumb {
