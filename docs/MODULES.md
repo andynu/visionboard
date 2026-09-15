@@ -1,6 +1,6 @@
 # Vision Board JavaScript Modules
 
-Quick reference for all 34 frontend JavaScript modules in `public/js/`.
+Quick reference for all 37 frontend JavaScript modules in `public/js/`.
 
 ## Core
 
@@ -29,6 +29,9 @@ Quick reference for all 34 frontend JavaScript modules in `public/js/`.
 | Module | Description |
 |--------|-------------|
 | `transform.js` | Element flip (horizontal/vertical) and rotation transforms |
+| `crop-geometry.js` | Pure crop inset math shared by the crop modules and unit tests |
+| `image-crop.js` | Non-destructive image crop kept in element data and drawn with CSS clip-path |
+| `crop-editor.js` | Crop mode: dimmed overlay, drag handles, and apply/cancel toolbar |
 | `z-order.js` | Element stacking order (bring to front, send to back, etc.) |
 | `grouping.js` | Group and ungroup multiple elements for unified transforms |
 | `alignment.js` | Align and distribute selected elements |

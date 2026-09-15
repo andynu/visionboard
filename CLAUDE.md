@@ -34,7 +34,7 @@ server/
 public/
   index.html            # Main application page
   css/main.css          # Application styles
-  js/                   # Frontend JavaScript modules (34 files)
+  js/                   # Frontend JavaScript modules (37 files)
     # Core canvas
     bounds-utils.js     # Shared bounding box calculation utilities
     canvas-core.js      # Canvas init, loading, panning, zooming, autosave
@@ -52,6 +52,9 @@ public/
 
     # Element operations
     transform.js        # Flip, rotation, transforms
+    crop-geometry.js    # Pure crop inset math (also loaded by unit tests)
+    image-crop.js       # Non-destructive image crop data (CSS clip-path)
+    crop-editor.js      # Crop mode overlay, handles and toolbar
     z-order.js          # Element stacking (bring to front, etc.)
     grouping.js         # Group/ungroup multiple elements
     alignment.js        # Align & distribute selected elements
@@ -112,7 +115,7 @@ public/
 
 #### Frontend Architecture
 - SVG.js handles canvas rendering and element interactions
-- 34 modular JavaScript files organized by responsibility (see Project Structure)
+- 37 modular JavaScript files organized by responsibility (see Project Structure)
 - Element selection/dragging system with resize handles
 - Real-time canvas updates with auto-save functionality
 - Tauri integration layer for desktop app with backend adapter pattern
