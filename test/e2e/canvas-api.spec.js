@@ -161,6 +161,32 @@ test.describe('Tree API', () => {
     await request.delete(`/api/tree/canvas/${canvasId}`);
   });
 
+  test('concurrent tree additions and removals all persist', async ({ request }) => {
+    const ids = Array.from({ length: 20 }, () => `concurrent-tree-${crypto.randomUUID()}`);
+
+    // Interleaved GETs catch a reader that sees a half-written tree.json.
+    const addResponses = await Promise.all([
+      ...ids.map((canvasId) =>
+        request.post('/api/tree/canvas', { data: { canvasId, name: canvasId } })
+      ),
+      ...ids.map(() => request.get('/api/tree')),
+    ]);
+    expect(addResponses.map((r) => r.status())).toEqual(addResponses.map(() => 200));
+
+    const afterAdd = await (await request.get('/api/tree')).json();
+    expect(ids.filter((id) => !afterAdd.canvases[id])).toEqual([]);
+    expect(ids.filter((id) => !afterAdd.rootCanvases.includes(id))).toEqual([]);
+
+    const removeResponses = await Promise.all(
+      ids.map((id) => request.delete(`/api/tree/canvas/${id}`))
+    );
+    expect(removeResponses.map((r) => r.status())).toEqual(removeResponses.map(() => 200));
+
+    const afterRemove = await (await request.get('/api/tree')).json();
+    expect(ids.filter((id) => afterRemove.canvases[id])).toEqual([]);
+    expect(ids.filter((id) => afterRemove.rootCanvases.includes(id))).toEqual([]);
+  });
+
   // Regression for visionboard-64u: PUT /api/tree used to write req.body
   // straight to tree.json with no validation, so a malformed body could
   // corrupt the file that drives all navigation.

@@ -26,6 +26,7 @@ server/
   app.js                # Main Express server with canvas CRUD API
   routes/files.js       # Image upload handling (multer + UUID)
   routes/tree.js        # Canvas tree/hierarchy management
+  tree-store.js         # Serialized, atomic reads and writes of tree.json
   storage/              # File-based persistence
     canvases/           # JSON canvas definitions
     images/             # Uploaded image files
