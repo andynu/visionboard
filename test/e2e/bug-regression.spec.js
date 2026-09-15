@@ -1458,4 +1458,43 @@ test.describe('the header gives the title\'s width to the breadcrumb (visionboar
       expect(toolbar.x + toolbar.width).toBeLessThanOrEqual(width);
     });
   }
+
+  test('a four-level path fits at 1280px, with parent names shortened before the current one', async ({ page }) => {
+    await open(page, 1280);
+
+    const parts = await page.locator('#breadcrumb').evaluate((breadcrumb) => {
+      const bounds = breadcrumb.getBoundingClientRect();
+      return [...breadcrumb.children].map((node) => {
+        const box = node.getBoundingClientRect();
+        const icon = node.querySelector('i')?.getBoundingClientRect();
+        const label = node.querySelector('span');
+        return {
+          className: node.className,
+          text: node.textContent,
+          title: node.title,
+          inside: box.left >= bounds.left - 0.5 && box.right <= bounds.right + 0.5,
+          iconInside: !icon || (icon.left >= box.left && icon.right <= box.right),
+          shown: label?.clientWidth,
+          full: label?.scrollWidth,
+        };
+      });
+    });
+
+    for (const part of parts) expect(part.inside, `${part.text || part.className} is inside the breadcrumb`).toBe(true);
+    expect(parts.at(-1).text).toBe('1 child');
+
+    const crumbs = parts.filter((part) => part.className.includes('breadcrumb-item'));
+    const current = crumbs.pop();
+    expect(current.text).toBe('Brass Drawer Pulls');
+    expect(current.shown).toBe(current.full);
+    expect(crumbs.map((parent) => parent.title)).toEqual([
+      'Navigate to Main Canvas',
+      'Navigate to Kitchen Remodel',
+      'Navigate to Cabinet Hardware',
+    ]);
+    for (const parent of crumbs) {
+      expect(parent.iconInside, `${parent.title} keeps its icon`).toBe(true);
+      expect(parent.shown, `${parent.title} shows part of its name`).toBeGreaterThan(0);
+    }
+  });
 });

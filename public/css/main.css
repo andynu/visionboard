@@ -113,12 +113,29 @@ body {
 }
 
 .breadcrumb-item {
+    display: flex;
+    align-items: center;
     cursor: pointer;
     padding: 0.25rem 0.5rem;
     border-radius: 4px;
     transition: all 0.2s ease;
     white-space: nowrap;
     position: relative;
+}
+
+/* A path too long for the header shortens parent names, never the current canvas's.
+   The minimum is the padding, icon margin and widest icon, so a parent keeps its icon. */
+.breadcrumb-item:not(.active) {
+    min-width: calc(1.25rem + 1.125em);
+}
+
+.breadcrumb-item.active {
+    flex-shrink: 0;
+}
+
+.breadcrumb-item > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .breadcrumb-item:not(.active):hover {
