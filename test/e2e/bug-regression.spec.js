@@ -1180,4 +1180,33 @@ test.describe('folder color and rectangle style apply from the canvas context me
     expect(await page.evaluate(() => window.autosaves)).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   });
+
+  test('Edit Style restyles the rectangle and its canvas data', async ({ page }) => {
+    const RECT = 'element-c91rect';
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.evaluate(({ id, folderId }) => {
+      const folder = window.currentCanvas.elements.find((e) => e.id === folderId);
+      const data = {
+        id, type: 'rectangle', x: folder.x, y: folder.y, width: 120, height: 100,
+        fill: '#ffeeaa', stroke: '#000000', strokeWidth: 2,
+      };
+      window.currentCanvas.elements.push(data);
+      window.addRectangleToCanvas(data);
+    }, { id: RECT, folderId: FOLDER });
+
+    await page.locator(`[id="${RECT}"]`).click({ button: 'right' });
+    await menuItem(page, 'Edit Style').click();
+    const editor = page.locator('.rect-style-editor-dialog');
+    await editor.locator('#rect-stroke-width').fill('6');
+    await editor.locator('#rect-corner-radius').fill('12');
+    await editor.locator('.modal-ok').click();
+
+    await expect(editor).toHaveCount(0);
+    await expect(page.locator(`[id="${RECT}"]`)).toHaveAttribute('stroke-width', '6');
+    await expect(page.locator(`[id="${RECT}"]`)).toHaveAttribute('rx', '12');
+    expect(await elementData(page, RECT)).toMatchObject({ strokeWidth: 6, cornerRadius: 12 });
+    expect(await page.evaluate(() => window.autosaves)).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
 });

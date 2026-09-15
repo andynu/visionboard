@@ -1111,16 +1111,13 @@ function applyRectangleStyle(rectElement, elementData, styles) {
     elementData.strokeWidth = styles.strokeWidth;
     elementData.opacity = styles.opacity;
     elementData.cornerRadius = styles.cornerRadius;
-    rectElement.data('elementData', elementData);
+    writeElementData(rectElement, elementData);
 
     // Update visual
     rectElement.fill(styles.fill);
     rectElement.stroke({ color: styles.stroke, width: styles.strokeWidth });
     rectElement.opacity(styles.opacity);
     rectElement.radius(styles.cornerRadius);
-
-    // Save current canvas
-    window.canvasCore.saveCurrentCanvas();
 }
 
 /**
