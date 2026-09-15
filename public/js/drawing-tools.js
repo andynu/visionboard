@@ -430,6 +430,8 @@ class ToolManager {
             }
 
             switch (event.key.toLowerCase()) {
+                case 'v':
+                // H is an undocumented alias kept from when this was presented as the Hand tool
                 case 'h':
                     this.setActiveTool('hand');
                     event.preventDefault();

@@ -729,6 +729,37 @@ test.describe('Drawing tools', () => {
         expect(await activeToolName(page)).toBe('rectangle');
     });
 
+    test('V activates the select tool and H stays an alias, neither with a modifier held', async ({ page }) => {
+        const selectButton = page.locator('#tool-hand');
+
+        for (const key of ['v', 'h']) {
+            await page.keyboard.press('r');
+            await page.keyboard.press(key);
+            expect(await activeToolName(page)).toBe('hand');
+            await expect(selectButton).toHaveClass(/active/);
+        }
+
+        await page.keyboard.press('r');
+        for (const chord of ['Shift+V', 'Alt+v', 'Shift+H']) {
+            await page.keyboard.press(chord);
+            expect(await activeToolName(page)).toBe('rectangle');
+        }
+        expect(toolWarnings).toEqual([]);
+    });
+
+    test('the select tool tooltip, icon and help overlay entry agree', async ({ page }) => {
+        const selectButton = page.locator('#tool-hand');
+        await expect(selectButton).toHaveAttribute('title', 'Select (V)');
+        await expect(selectButton.locator('i')).toHaveClass(/\bfas\b.*\bfa-arrow-pointer\b/);
+
+        await page.keyboard.press('?');
+        const toolsCategory = page.locator('.keyboard-help-category')
+            .filter({ has: page.locator('h3', { hasText: /^Tools$/ }) });
+        const entry = toolsCategory.locator('li')
+            .filter({ has: page.locator('.keyboard-help-keys', { hasText: /^V$/ }) });
+        await expect(entry.locator('.keyboard-help-desc')).toHaveText('Select tool');
+    });
+
     test('help overlay lists exactly the toolbar tool shortcuts', async ({ page }) => {
         const titles = await toolButtons(page).evaluateAll(
             buttons => buttons.map(b => b.getAttribute('title')));

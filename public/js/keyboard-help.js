@@ -12,7 +12,7 @@ const keyboardHelp = (function() {
             { keys: 'F2', description: 'Rename current canvas' },
         ]},
         { category: 'Tools', items: [
-            { keys: 'H', description: 'Hand/Select tool' },
+            { keys: 'V', description: 'Select tool' },
             { keys: 'R', description: 'Rectangle tool' },
         ]},
         { category: 'Editing', items: [
