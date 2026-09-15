@@ -105,10 +105,8 @@ body {
     gap: 0.25rem;
     font-size: 0.9rem;
     color: #666;
-    background: #f8f9fa;
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    border: 1px solid #e9ecef;
+    /* Vertical room for a hovered crumb's 1px lift, which overflow: hidden would clip. */
+    padding: 0.25rem 0;
     overflow: hidden;
 }
 
@@ -145,9 +143,8 @@ body {
 }
 
 .breadcrumb-item.active {
-    color: #007AFF;
+    color: #1c1c1e;
     font-weight: 600;
-    background: rgba(0, 122, 255, 0.1);
     cursor: default;
 }
 
@@ -1278,14 +1275,8 @@ body {
         border-bottom-color: rgba(255, 255, 255, 0.08);
     }
 
-    .breadcrumb {
-        background: rgba(255, 255, 255, 0.06);
-        border-color: rgba(255, 255, 255, 0.08);
-    }
-
     .breadcrumb-item.active {
-        background: rgba(99, 102, 241, 0.15);
-        color: #818cf8;
+        color: #ffffff;
     }
 
     .breadcrumb-item:not(.active) {

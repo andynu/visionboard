@@ -1390,6 +1390,27 @@ test.describe('breadcrumb child count reads as text and crumb hover follows the 
       const hovered = await onScreen(crumb(page, 'Main Canvas'));
       expect(contrast(hovered.color, hovered.background), 'hovered crumb').toBeGreaterThanOrEqual(4.5);
     });
+
+    test(`the breadcrumb draws no box around the path and no chip on the current crumb in ${colorScheme} mode`, async ({ page }) => {
+      await open(page, colorScheme);
+
+      const path = await page.locator('#breadcrumb').evaluate((node) => {
+        const style = getComputedStyle(node);
+        return { background: style.backgroundColor, border: style.borderTopWidth };
+      });
+      expect(path).toEqual({ background: 'rgba(0, 0, 0, 0)', border: '0px' });
+      const current = page.locator('#breadcrumb .breadcrumb-item.active');
+      expect(await current.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    });
+
+    test(`the current crumb and a resting parent crumb keep AA contrast in ${colorScheme} mode`, async ({ page }) => {
+      await open(page, colorScheme);
+
+      const current = await onScreen(page.locator('#breadcrumb .breadcrumb-item.active'));
+      expect(contrast(current.color, current.background), 'current crumb').toBeGreaterThanOrEqual(4.5);
+      const parent = await onScreen(crumb(page, 'Main Canvas'));
+      expect(contrast(parent.color, parent.background), 'resting parent crumb').toBeGreaterThanOrEqual(4.5);
+    });
   }
 });
 
