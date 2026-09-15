@@ -156,3 +156,55 @@ test.describe('toolbar New canvas names through the in-app dialog (visionboard-8
     await expect(page.locator('#new-canvas-btn')).toBeFocused();
   });
 });
+
+test.describe('folders name through the in-app dialog (visionboard-87j)', () => {
+  test('toolbar New folder creates the folder canvas with the typed name and focus returns to the button', async ({ page }) => {
+    await page.evaluate(() => {
+      window.createdWith = null;
+      window.canvasAPI.create = (name, parentId) => {
+        window.createdWith = { name, parentId };
+        return new Promise(() => {});
+      };
+    });
+
+    await page.locator('#new-folder-btn').click();
+    await expect(dialog(page).getByRole('heading', { name: 'New folder' })).toBeVisible();
+    const input = dialog(page).getByRole('textbox', { name: 'Name' });
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('New Folder');
+    await page.keyboard.type('Moodboards');
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => page.evaluate(() => window.createdWith)).toEqual({ name: 'Moodboards', parentId: 'main' });
+    await expect(page.locator('#new-folder-btn')).toBeFocused();
+  });
+
+  test('Rename in a folder menu opens the dialog on the folder name, and Escape leaves the folder alone', async ({ page }) => {
+    const FOLDER = 'element-fpib3fjlq';
+    await page.evaluate(() => {
+      window.renamedWith = null;
+      window.renameCanvas = async (id, name) => { window.renamedWith = { id, name }; };
+    });
+    const nativeDialogs = [];
+    page.on('dialog', async (native) => {
+      nativeDialogs.push(native.type());
+      await native.dismiss();
+    });
+
+    await page.locator(`[id="${FOLDER}"]`).click({ button: 'right' });
+    await page.locator('#context-menu .context-menu-item', { hasText: 'Rename' }).click();
+
+    await expect(dialog(page).getByRole('heading', { name: 'Rename folder' })).toBeVisible();
+    const input = dialog(page).getByRole('textbox', { name: 'Name' });
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Test Folder');
+    expect(await input.evaluate((el) => [el.selectionStart, el.selectionEnd])).toEqual([0, 'Test Folder'.length]);
+
+    await page.keyboard.press('Escape');
+
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await page.evaluate(() => window.renamedWith)).toBeNull();
+    await expect(page.locator(`[id="${FOLDER}"] text`)).toHaveText('Test Folder');
+    expect(nativeDialogs).toEqual([]);
+  });
+});

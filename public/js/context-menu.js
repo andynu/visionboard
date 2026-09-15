@@ -633,12 +633,20 @@ const ACTION_HANDLERS = {
         }
     },
 
-    'folder-rename': () => {
+    'folder-rename': async () => {
         if (contextMenuTarget && contextMenuTargetData) {
-            const currentName = contextMenuTargetData.name || 'Folder';
-            const newName = prompt('Enter new folder name:', currentName);
-            if (newName && newName.trim() && newName.trim() !== currentName) {
-                renameFolderElement(contextMenuTarget, contextMenuTargetData, newName.trim());
+            // The menu clears its target as it closes, before the dialog answers.
+            const folderElement = contextMenuTarget;
+            const folderData = contextMenuTargetData;
+            const currentName = folderData.name || 'Folder';
+            const newName = await window.appDialog.prompt({
+                title: 'Rename folder',
+                label: 'Name',
+                value: currentName,
+                confirmLabel: 'Rename'
+            });
+            if (newName && newName !== currentName) {
+                renameFolderElement(folderElement, folderData, newName);
             }
         }
     },

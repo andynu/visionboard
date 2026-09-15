@@ -707,8 +707,14 @@ async function addImageFromFile(fileInfo, x = 100, y = 100) {
     img.src = imageUrl;
 }
 
-function showNewFolderDialog() {
-    const name = prompt('Enter folder name:', 'New Folder');
+async function showNewFolderDialog(opener = null) {
+    const name = await window.appDialog.prompt({
+        title: 'New folder',
+        label: 'Name',
+        value: 'New Folder',
+        confirmLabel: 'Create',
+        returnFocusTo: opener
+    });
     if (name) {
         addFolderFromDialog(name);
     }
@@ -871,7 +877,7 @@ document.addEventListener('keydown', (event) => {
 
 // Event listeners for toolbar buttons
 document.getElementById('save-btn').addEventListener('click', saveCanvas);
-document.getElementById('new-folder-btn').addEventListener('click', showNewFolderDialog);
+document.getElementById('new-folder-btn').addEventListener('click', (event) => showNewFolderDialog(event.currentTarget));
 
 // Export for use by other modules
 window.canvasCore = {
