@@ -183,21 +183,7 @@ function renderTreeNode(canvasId, level) {
         showNewCanvasDialog(canvasId);
     });
     
-    const deleteButton = document.createElement('button');
-    deleteButton.className = 'tree-action';
-    deleteButton.innerHTML = '<i class="fas fa-trash"></i>';
-    deleteButton.title = 'Delete canvas';
-    if (canvasId !== 'main') { // Don't allow deleting main canvas
-        deleteButton.addEventListener('click', (e) => {
-            e.stopPropagation();
-            deleteCanvas(canvasId);
-        });
-    } else {
-        deleteButton.style.display = 'none';
-    }
-    
     actions.appendChild(addButton);
-    actions.appendChild(deleteButton);
     
     // Assemble item
     itemDiv.appendChild(expandButton);
@@ -211,6 +197,13 @@ function renderTreeNode(canvasId, level) {
         if (canvasId !== currentCanvasId) {
             switchToCanvas(canvasId);
         }
+    });
+
+    itemDiv.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('.tree-rename-input')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        showRowMenu(canvasId, e.clientX, e.clientY);
     });
     
     nodeDiv.appendChild(itemDiv);
@@ -231,6 +224,39 @@ function renderTreeNode(canvasId, level) {
     }
     
     return nodeDiv;
+}
+
+function showRowMenu(canvasId, x, y) {
+    if (!window.contextMenu) return;
+
+    const items = [];
+    if (canvasId !== 'main') {
+        items.push({
+            label: 'Rename',
+            icon: 'fa-solid fa-pen',
+            // F2 renames only the current canvas.
+            shortcut: canvasId === currentCanvasId ? 'F2' : null,
+            onSelect: () => renameCanvasRow(canvasId)
+        });
+    }
+    items.push({
+        label: 'New child canvas',
+        icon: 'fa-solid fa-plus',
+        onSelect: () => showNewCanvasDialog(canvasId)
+    });
+    if (canvasId !== 'main') {
+        items.push({ type: 'separator' });
+        items.push({
+            label: 'Delete',
+            icon: 'fa-regular fa-trash-can',
+            danger: true,
+            onSelect: () => deleteCanvas(canvasId)
+        });
+    }
+
+    // Closing first drops any canvas element the menu last targeted.
+    window.contextMenu.close();
+    window.contextMenu.show(x, y, items);
 }
 
 function toggleNode(canvasId) {

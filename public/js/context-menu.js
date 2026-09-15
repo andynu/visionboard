@@ -432,7 +432,11 @@ function createMenuItem(item) {
     if (!item.disabled) {
         menuItem.addEventListener('click', (e) => {
             e.stopPropagation();
-            executeAction(item.action);
+            if (item.onSelect) {
+                item.onSelect();
+            } else {
+                executeAction(item.action);
+            }
             closeContextMenu();
         });
     }

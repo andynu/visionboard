@@ -1048,4 +1048,83 @@ test.describe('Canvas Navigator navigates on the first click and renames through
     await page.keyboard.press('F2');
     await expect(page.locator('#canvas-tree .tree-rename-input')).toHaveCount(0);
   });
+
+  const menu = (page) => page.locator('#context-menu');
+  const menuItem = (page, label) => page.locator('#context-menu .context-menu-item', { hasText: label });
+  const menuLabels = (page) => page.locator('#context-menu .context-menu-item .context-menu-label');
+
+  test('a row keeps its add action and has no delete action', async ({ page }) => {
+    await open(page, CHILD, 'Child Canvas');
+
+    await expect(row(page, CHILD).locator('.tree-action')).toHaveCount(1);
+    await expect(row(page, CHILD).locator('.tree-action .fa-plus')).toHaveCount(1);
+    await expect(page.locator('#canvas-tree .fa-trash')).toHaveCount(0);
+  });
+
+  test('right-clicking a row opens its menu in the canvas context menu without navigating, and Escape closes it', async ({ page }) => {
+    await open(page, 'main', 'Main Canvas');
+    await openSidebar(page);
+
+    await row(page, CHILD).click({ button: 'right' });
+
+    await expect(menu(page)).toHaveClass(/\bvisible\b/);
+    await expect(menuLabels(page)).toHaveText(['Rename', 'New child canvas', 'Delete']);
+    // F2 renames only the current canvas, so another row's Rename shows no shortcut.
+    await expect(page.locator('#context-menu .context-menu-shortcut')).toHaveCount(0);
+    await expect(activeCrumb(page)).toContainText('Main Canvas');
+
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).not.toHaveClass(/\bvisible\b/);
+  });
+
+  test('Rename in the current row menu shows F2 and opens the inline rename', async ({ page }) => {
+    await open(page, CHILD, 'Child Canvas');
+    await openSidebar(page);
+
+    await row(page, CHILD).click({ button: 'right' });
+    await expect(menuItem(page, 'Rename').locator('.context-menu-shortcut')).toHaveText('F2');
+    await menuItem(page, 'Rename').click();
+
+    await expect(menu(page)).not.toHaveClass(/\bvisible\b/);
+    const input = row(page, CHILD).locator('.tree-rename-input');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Child Canvas');
+  });
+
+  test('New child canvas and Delete in the row menu act on the right-clicked row', async ({ page }) => {
+    await open(page, 'main', 'Main Canvas');
+    await openSidebar(page);
+    await page.evaluate(() => {
+      window.createdWith = null;
+      window.canvasAPI.create = (name, parentId) => {
+        window.createdWith = { name, parentId };
+        return new Promise(() => {});
+      };
+    });
+    const dialogs = [];
+    page.on('dialog', async (dialog) => {
+      dialogs.push(dialog.type());
+      if (dialog.type() === 'prompt') await dialog.accept('Sketches');
+      else await dialog.dismiss();
+    });
+
+    await row(page, CHILD).click({ button: 'right' });
+    await menuItem(page, 'New child canvas').click();
+    await expect.poll(() => page.evaluate(() => window.createdWith)).toEqual({ name: 'Sketches', parentId: CHILD });
+
+    await row(page, CHILD).click({ button: 'right' });
+    await menuItem(page, 'Delete').click();
+    await expect.poll(() => dialogs).toEqual(['prompt', 'confirm']);
+    await expect(row(page, CHILD)).toHaveCount(1);
+  });
+
+  test('the main row menu offers neither Rename nor Delete', async ({ page }) => {
+    await open(page, CHILD, 'Child Canvas');
+    await openSidebar(page);
+
+    await row(page, 'main').click({ button: 'right' });
+
+    await expect(menu(page)).toHaveClass(/\bvisible\b/);
+    await expect(menuLabels(page)).toHaveText(['New child canvas']);
+  });
 });
