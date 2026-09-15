@@ -350,6 +350,7 @@ function toggleLock(elementId) {
     } else {
         svgElement.removeClass('locked');
     }
+    window.selectionAPI?.syncResizeHandles(svgElement);
 
     // Trigger auto-save
     window.canvasCore?.scheduleAutoSave();
@@ -399,6 +400,7 @@ function toggleLockSelected() {
         } else {
             svgElement.removeClass('locked');
         }
+        window.selectionAPI?.syncResizeHandles(svgElement);
         count++;
     });
 

@@ -62,13 +62,22 @@ function toggleClass(element, className, add) {
     }
 }
 
-// Show or hide resize handles for an element
+function isLockedElement(svgElement) {
+    const elementData = typeof svgElement.data === 'function' ? svgElement.data('elementData') : null;
+    return !!(elementData && elementData.locked);
+}
+
+// Show or hide resize handles for an element. A locked element cannot be
+// resized, so it never shows them.
 function toggleResizeHandles(element, show) {
     const handlesIds = getHandlesIds(element);
     if (handlesIds) {
+        const svgElement = element.attr ? element : SVG.adopt(element);
+        if (show && isLockedElement(svgElement)) {
+            show = false;
+        }
         // Hidden handles are not redrawn when the view zooms
         if (show && window.resizeAPI) {
-            const svgElement = element.attr ? element : SVG.adopt(element);
             window.resizeAPI.updateResizeHandles(svgElement, window.resizeAPI.getResizeHandles(svgElement));
         }
         const ids = handlesIds.split(',');
@@ -257,6 +266,16 @@ function selectElements(elements, canvas) {
     }
 }
 
+// Show an element's handles when it is the only selected element, hide them
+// otherwise. Called after a change, such as locking, that decides whether
+// handles belong on it.
+function syncResizeHandles(element) {
+    const node = element.node || element;
+    const soleSelection = selectedElements.size === 1 &&
+        Array.from(selectedElements).some(selected => (selected.node || selected) === node);
+    toggleResizeHandles(element, soleSelection);
+}
+
 // Export functions for use by other modules
 window.selectionAPI = {
     selectElement,
@@ -271,5 +290,6 @@ window.selectionAPI = {
     getSelectionCount,
     hideAllResizeHandles,
     toggleResizeHandles,
+    syncResizeHandles,
     updateSelectionRect
 };
