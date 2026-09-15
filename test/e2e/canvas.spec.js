@@ -250,6 +250,116 @@ test.describe('Selection modifier keys', () => {
     });
 });
 
+// Real left and right clicks on rectangles stacked with the first image. Both the
+// canvas save and the API write are stubbed, because a mousedown on an element saves
+// through canvasCore's internal calls and these tests add rectangles to the canvas.
+test.describe('Selecting stacked elements', () => {
+    let image;
+
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/');
+        await page.waitForFunction(
+            () => window.currentCanvas && window.canvas && window.grouping && window.contextMenu &&
+                window.currentCanvas.elements.filter(e => e.type === 'image' && document.getElementById(e.id)).length >= 2 &&
+                document.querySelector('#canvas svg')._elementClickHandler,
+            undefined,
+            { timeout: 10000 }
+        );
+        image = await page.evaluate(() => {
+            window.canvasCore.scheduleAutoSave = () => {};
+            window.canvasCore.saveCanvas = async () => {};
+            window.canvasAPI.update = async () => {};
+            const { id, x, y, width, height } = window.currentCanvas.elements.find(e => e.type === 'image');
+            const pad = 150;
+            window.canvas.viewbox(x - pad, y - pad, width + pad * 2, height + pad * 2);
+            return { id, x, y, width, height };
+        });
+    });
+
+    // Adds a rectangle at the bottom or the top of the stack and re-renders.
+    async function addRectangle(page, rectangle, stack) {
+        await page.evaluate(([data, where]) => {
+            const elements = window.currentCanvas.elements;
+            const rectangleData = { type: 'rectangle', stroke: '#000000', strokeWidth: 2, ...data };
+            if (where === 'bottom') {
+                elements.unshift(rectangleData);
+            } else {
+                elements.push(rectangleData);
+            }
+            elements.forEach((element, index) => { element.zIndex = index + 1; });
+        }, [rectangle, stack]);
+        await rerenderCanvas(page);
+    }
+
+    // A filled rectangle beneath the image with 100 units of fill showing on every side.
+    function frameAround(target) {
+        return {
+            id: 'el-test-frame', fill: '#d1d5db',
+            x: target.x - 100, y: target.y - 100, width: target.width + 200, height: target.height + 200,
+        };
+    }
+
+    // Clicks a canvas point from an empty selection with no menu open; returns the selected ids.
+    async function selectionAfterClick(page, point, button) {
+        const client = await page.evaluate(([x, y]) => {
+            window.contextMenu.close();
+            window.selectionAPI.clearSelection();
+            const p = new DOMPoint(x, y).matrixTransform(window.canvas.node.getScreenCTM());
+            return { x: p.x, y: p.y };
+        }, [point.x, point.y]);
+        await page.mouse.click(client.x, client.y, { button });
+        return selectedIds(page);
+    }
+
+    async function leftAndRightSelections(page, point) {
+        return {
+            left: await selectionAfterClick(page, point, 'left'),
+            right: await selectionAfterClick(page, point, 'right'),
+        };
+    }
+
+    const centerOf = target => ({ x: target.x + target.width / 2, y: target.y + target.height / 2 });
+
+    test('clicking an image above a filled rectangle selects the image', async ({ page }) => {
+        await addRectangle(page, frameAround(image), 'bottom');
+
+        expect(await leftAndRightSelections(page, centerOf(image)))
+            .toEqual({ left: [image.id], right: [image.id] });
+    });
+
+    test('clicking the fill of a rectangle beside the image on it selects the rectangle', async ({ page }) => {
+        await addRectangle(page, frameAround(image), 'bottom');
+
+        expect(await leftAndRightSelections(page, { x: image.x - 50, y: image.y + image.height / 2 }))
+            .toEqual({ left: ['el-test-frame'], right: ['el-test-frame'] });
+    });
+
+    test('clicking inside an unfilled rectangle above an image selects the rectangle', async ({ page }) => {
+        const outline = {
+            id: 'el-test-outline', fill: 'none',
+            x: image.x + image.width / 4, y: image.y + image.height / 4, width: image.width / 2, height: image.height / 2,
+        };
+        await addRectangle(page, outline, 'top');
+
+        expect(await leftAndRightSelections(page, centerOf(image)))
+            .toEqual({ left: ['el-test-outline'], right: ['el-test-outline'] });
+        expect(await leftAndRightSelections(page, { x: image.x + 10, y: image.y + 10 }))
+            .toEqual({ left: [image.id], right: [image.id] });
+    });
+
+    test('clicking a grouped image above a filled rectangle selects the group', async ({ page }) => {
+        const groupId = await page.evaluate(() => {
+            const ids = window.currentCanvas.elements.filter(e => e.type === 'image').slice(0, 2).map(e => e.id);
+            window.selectionAPI.selectElements(ids.map(id => window.SVG.adopt(document.getElementById(id))), window.canvas);
+            return window.grouping.groupSelectedElements().id;
+        });
+        await addRectangle(page, frameAround(image), 'bottom');
+
+        expect(await leftAndRightSelections(page, centerOf(image)))
+            .toEqual({ left: [groupId], right: [groupId] });
+    });
+});
+
 test.describe('Resize Handles', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/');

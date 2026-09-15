@@ -339,6 +339,42 @@ function selectElement(element, event) {
     window.selectionAPI.selectElement(element, window.canvas, options);
 }
 
+/**
+ * The canvas element a pointer event belongs to, given the element the browser hit.
+ * Unfilled rectangles (drawn outlines and groups) take no pointer events inside
+ * their outline, so the image beneath gets hit instead. A rectangle takes the event
+ * only when it is stacked above that image; rectangles beneath it never do.
+ *
+ * @param {Element} hitNode - The canvas element node under the pointer
+ * @param {number} clientX
+ * @param {number} clientY
+ * @returns {Element} The canvas element node to act on
+ */
+function elementAtPointer(hitNode, clientX, clientY) {
+    if (!hitNode || hitNode.tagName !== 'image' || !hitNode.ownerSVGElement) return hitNode;
+
+    const rects = hitNode.ownerSVGElement.querySelectorAll('rect.canvas-element');
+    for (let i = rects.length - 1; i >= 0; i--) {
+        const rect = rects[i];
+        if (!(hitNode.compareDocumentPosition(rect) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
+        if (containsClientPoint(rect, clientX, clientY)) return rect;
+    }
+    return hitNode;
+}
+
+function containsClientPoint(node, clientX, clientY) {
+    const ctm = node.getScreenCTM();
+    if (!ctm) return false;
+
+    const point = node.ownerSVGElement.createSVGPoint();
+    point.x = clientX;
+    point.y = clientY;
+    const local = point.matrixTransform(ctm.inverse());
+    const box = node.getBBox();
+    return local.x >= box.x && local.x <= box.x + box.width &&
+        local.y >= box.y && local.y <= box.y + box.height;
+}
+
 function getSelectedElement() {
     return window.selectionAPI.getSelectedElement();
 }
@@ -360,6 +396,7 @@ window.elementsAPI = {
     makeFolderInteractive,
     selectElement,
     deselectElement,
+    elementAtPointer,
     getSelectedElement,
     getSelectedElements,
     getIsDragging,

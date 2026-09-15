@@ -65,6 +65,8 @@ function handleContextMenu(event) {
     }
 
     if (canvasElement) {
+        canvasElement = window.elementsAPI.elementAtPointer(canvasElement, event.clientX, event.clientY);
+
         // Find the SVG.js element
         const canvas = window.canvasCore.getCanvas();
         const svgJsElement = canvas.children().find(child => {

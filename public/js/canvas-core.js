@@ -324,32 +324,8 @@ function reattachEventListeners() {
 
                 let elementToSelect = null;
 
-                // If user clicked on an image, check if there's a rectangle at the same location
-                if (target.tagName === 'image') {
-                    // Get click coordinates relative to SVG
-                    const svgRect = svgContainer.getBoundingClientRect();
-                    const clickX = event.clientX - svgRect.left;
-                    const clickY = event.clientY - svgRect.top;
-
-                    // Look for rectangles under this point
-                    const allElements = svgContainer.querySelectorAll('.canvas-element');
-                    for (let element of allElements) {
-                        if (element.tagName === 'rect' && element !== target) {
-                            const rect = element.getBoundingClientRect();
-                            const rectLeft = rect.left - svgRect.left;
-                            const rectTop = rect.top - svgRect.top;
-                            const rectRight = rectLeft + rect.width;
-                            const rectBottom = rectTop + rect.height;
-
-                            // Check if click is within rectangle bounds
-                            if (clickX >= rectLeft && clickX <= rectRight &&
-                                clickY >= rectTop && clickY <= rectBottom) {
-                                target = element;
-                                break;
-                            }
-                        }
-                    }
-                }
+                // Context menu resolves its target the same way, so left and right click agree
+                target = window.elementsAPI.elementAtPointer(target, event.clientX, event.clientY);
 
                 // Find the SVG.js element using DOM-based approach
                 if (canvas && canvas.children) {
