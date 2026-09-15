@@ -472,6 +472,136 @@ body {
     border-color: #0056CC;
 }
 
+.modal-danger {
+    background: #dc2626;
+    color: white;
+    border-color: #dc2626;
+}
+
+.modal-danger:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
+}
+
+/* In-app prompt and confirm dialog (app-dialog.js) */
+.app-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 10010;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.app-dialog .modal-content {
+    width: 360px;
+}
+
+.app-dialog .modal-content:focus {
+    outline: none;
+}
+
+.app-dialog .modal-body {
+    text-align: left;
+}
+
+.app-dialog-message {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #374151;
+}
+
+.app-dialog-message + .app-dialog-label {
+    margin-top: 12px;
+}
+
+.app-dialog-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+}
+
+.app-dialog-input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: white;
+    color: #111827;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.app-dialog-input:focus {
+    outline: none;
+    border-color: #007AFF;
+    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.2);
+}
+
+.app-dialog .modal-button:focus-visible {
+    outline: 2px solid #007AFF;
+    outline-offset: 2px;
+}
+
+.app-dialog .modal-button:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+@media (prefers-color-scheme: dark) {
+    .app-dialog .modal-content {
+        background: #1c1c1e;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .app-dialog .modal-header,
+    .app-dialog .modal-footer {
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .app-dialog .modal-header h3,
+    .app-dialog-message {
+        color: #e5e5e7;
+    }
+
+    .app-dialog-label {
+        color: #8e8e93;
+    }
+
+    .app-dialog-input {
+        background: #2c2c2e;
+        border-color: #48484a;
+        color: #e5e5e7;
+    }
+
+    .app-dialog-input:focus {
+        border-color: #0a84ff;
+        box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.15);
+    }
+
+    .app-dialog .modal-cancel {
+        background: #2c2c2e;
+        border-color: #48484a;
+        color: #e5e5e7;
+    }
+
+    .app-dialog .modal-cancel:hover {
+        background: #3a3a3c;
+        border-color: #48484a;
+    }
+
+    .app-dialog .modal-ok {
+        background: #0a84ff;
+        border-color: #0a84ff;
+    }
+
+    .app-dialog .modal-button:focus-visible {
+        outline-color: #0a84ff;
+    }
+}
+
 .app-body {
     display: flex;
     flex: 1;

@@ -1,0 +1,135 @@
+const { test, expect } = require('@playwright/test');
+
+// The in-app dialog that replaces window.prompt() and window.confirm(). Writes are
+// answered in the browser so nothing reaches server/storage.
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/**', (route) =>
+    route.request().method() === 'GET' ? route.fallback() : route.fulfill({ json: {} })
+  );
+  await page.goto('/');
+  await page.waitForFunction(() => window.currentCanvas && window.canvas && window.appDialog, { timeout: 10000 });
+});
+
+const dialog = (page) => page.locator('.app-dialog');
+const answer = (page) => page.evaluate(() => window.answer);
+
+function ask(page, mode, options) {
+  return page.evaluate(({ mode, options }) => {
+    window.answer = undefined;
+    window.appDialog[mode](options).then((value) => { window.answer = value; });
+  }, { mode, options });
+}
+
+const namePrompt = { title: 'New canvas', label: 'Name', value: 'New Canvas', confirmLabel: 'Create' };
+const deleteConfirm = {
+  title: 'Delete "Child Canvas"?',
+  message: 'This deletes the canvas and everything on it. You can\'t undo this.',
+  confirmLabel: 'Delete',
+  danger: true,
+};
+
+test.describe('in-app dialog (visionboard-87j)', () => {
+  test('a prompt opens with its text focused and selected, and Enter answers the trimmed text', async ({ page }) => {
+    await page.locator('#save-btn').focus();
+    await ask(page, 'prompt', namePrompt);
+
+    await expect(dialog(page).getByRole('dialog')).toBeVisible();
+    await expect(dialog(page).getByRole('heading', { name: 'New canvas' })).toBeVisible();
+    const input = dialog(page).getByRole('textbox', { name: 'Name' });
+    await expect(input).toBeFocused();
+    expect(await input.evaluate((el) => [el.selectionStart, el.selectionEnd])).toEqual([0, 'New Canvas'.length]);
+
+    await page.keyboard.type('  Moodboard ');
+    await page.keyboard.press('Enter');
+
+    await expect(dialog(page)).toHaveCount(0);
+    await expect.poll(() => answer(page)).toBe('Moodboard');
+    await expect(page.locator('#save-btn')).toBeFocused();
+  });
+
+  test('Escape cancels a prompt and returns focus to the control that opened it', async ({ page }) => {
+    await page.locator('#save-btn').focus();
+    await ask(page, 'prompt', namePrompt);
+    await expect(dialog(page).getByRole('textbox', { name: 'Name' })).toBeFocused();
+
+    await page.keyboard.press('Escape');
+
+    await expect(dialog(page)).toHaveCount(0);
+    await expect.poll(() => answer(page)).toBeNull();
+    await expect(page.locator('#save-btn')).toBeFocused();
+  });
+
+  test('Enter and Create do nothing while the name is blank', async ({ page }) => {
+    await ask(page, 'prompt', namePrompt);
+    const input = dialog(page).getByRole('textbox', { name: 'Name' });
+
+    await input.fill('   ');
+    await expect(dialog(page).getByRole('button', { name: 'Create' })).toBeDisabled();
+    await page.keyboard.press('Enter');
+
+    await expect(dialog(page)).toHaveCount(1);
+    expect(await answer(page)).toBeUndefined();
+  });
+
+  test('a confirm opens on its action button, which Enter confirms and Escape cancels', async ({ page }) => {
+    await ask(page, 'confirm', deleteConfirm);
+    const alert = dialog(page).getByRole('alertdialog', { name: 'Delete "Child Canvas"?' });
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText('everything on it');
+    await expect(alert.getByRole('button', { name: 'Delete' })).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect.poll(() => answer(page)).toBe(true);
+
+    await ask(page, 'confirm', deleteConfirm);
+    await expect(dialog(page).getByRole('button', { name: 'Delete' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect.poll(() => answer(page)).toBe(false);
+  });
+
+  test('Enter on a focused Cancel button cancels', async ({ page }) => {
+    await ask(page, 'confirm', deleteConfirm);
+    await dialog(page).getByRole('button', { name: 'Cancel' }).focus();
+
+    await page.keyboard.press('Enter');
+
+    await expect(dialog(page)).toHaveCount(0);
+    await expect.poll(() => answer(page)).toBe(false);
+  });
+
+  test('Tab and Shift+Tab keep focus inside the dialog', async ({ page }) => {
+    await ask(page, 'prompt', namePrompt);
+    const input = dialog(page).getByRole('textbox', { name: 'Name' });
+    const cancel = dialog(page).getByRole('button', { name: 'Cancel' });
+    const create = dialog(page).getByRole('button', { name: 'Create' });
+    await expect(input).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(create).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(input).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(create).toBeFocused();
+  });
+
+  test('keys typed into the dialog do not reach the canvas shortcuts', async ({ page }) => {
+    const id = await page.evaluate(() => {
+      const data = window.currentCanvas.elements.find((e) => e.type === 'image');
+      window.selectionAPI.selectElement(window.SVG.adopt(document.getElementById(data.id)), window.canvas);
+      return data.id;
+    });
+    expect(await page.evaluate(() => Boolean(window.elementsAPI.getSelectedElement()))).toBe(true);
+
+    await ask(page, 'prompt', namePrompt);
+    await expect(dialog(page).getByRole('textbox', { name: 'Name' })).toBeFocused();
+    await page.keyboard.press('Delete');
+
+    expect(await page.evaluate((elementId) => window.currentCanvas.elements.some((e) => e.id === elementId), id)).toBe(true);
+    await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
+  });
+});
