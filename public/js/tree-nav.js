@@ -46,6 +46,15 @@ function setupTreeEventListeners() {
             showNewCanvasDialog();
         });
     }
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'F2' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+        const target = event.target;
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+        if (currentCanvasId === 'main') return;
+        event.preventDefault();
+        renameCanvasRow(currentCanvasId);
+    });
 }
 
 function setupBrowserHistory() {
@@ -259,6 +268,13 @@ async function renameCanvasRow(canvasId) {
 
     const canvasInfo = treeData && treeData.canvases[canvasId];
     if (!canvasInfo || canvasId === 'main') return;
+
+    // F2 can target a row hidden by the closed sidebar or a collapsed ancestor.
+    if (getCanvasPath(canvasId).slice(0, -1).some(id => !expandedNodes.has(id))) {
+        expandAncestors(canvasId);
+        renderTree();
+    }
+    document.getElementById('sidebar').classList.add('open');
 
     const label = document.querySelector(
         `#canvas-tree .tree-node[data-canvas-id="${CSS.escape(canvasId)}"] > .tree-item > .tree-label`

@@ -9,6 +9,7 @@ const keyboardHelp = (function() {
         { category: 'Navigation', items: [
             { keys: '?', description: 'Show/hide this help' },
             { keys: 'Esc', description: 'Close dialogs / deselect' },
+            { keys: 'F2', description: 'Rename current canvas' },
         ]},
         { category: 'Tools', items: [
             { keys: 'H', description: 'Hand/Select tool' },

@@ -1015,4 +1015,37 @@ test.describe('Canvas Navigator navigates on the first click and renames through
     await expect(input).toBeFocused();
     await expect(input).toHaveValue('Child Canvas');
   });
+
+  test('F2 opens the sidebar, re-expands a collapsed ancestor and renames the current row until Escape', async ({ page }) => {
+    await open(page, CHILD, 'Child Canvas');
+    await page.locator('#canvas-tree .tree-node[data-canvas-id="main"] > .tree-item > .tree-expand').dispatchEvent('click');
+    await expect(row(page, CHILD)).toBeHidden();
+
+    await page.keyboard.press('F2');
+
+    await expect(page.locator('#sidebar')).toHaveClass(/\bopen\b/);
+    const input = row(page, CHILD).locator('.tree-rename-input');
+    await expect(input).toBeVisible();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Child Canvas');
+
+    await page.keyboard.press('Escape');
+    await expect(input).toHaveCount(0);
+    await expect(row(page, CHILD).locator('.tree-label')).toHaveText('Child Canvas');
+  });
+
+  test('F2 does nothing on main or while typing in a text field', async ({ page }) => {
+    await open(page, 'main', 'Main Canvas');
+    await page.keyboard.press('F2');
+    await expect(page.locator('#canvas-tree .tree-rename-input')).toHaveCount(0);
+
+    await open(page, CHILD, 'Child Canvas');
+    await page.evaluate(() => {
+      const field = document.createElement('input');
+      document.body.appendChild(field);
+      field.focus();
+    });
+    await page.keyboard.press('F2');
+    await expect(page.locator('#canvas-tree .tree-rename-input')).toHaveCount(0);
+  });
 });
