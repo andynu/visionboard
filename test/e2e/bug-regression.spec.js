@@ -789,3 +789,46 @@ test.describe('autosave Saving... toast colour (visionboard-2jo)', () => {
     });
   }
 });
+
+test.describe('toasts stay clear of the open Layers panel (visionboard-fmn)', () => {
+  const box = (page, selector) => page.locator(selector).evaluate((node) => {
+    const { left, top, right, bottom } = node.getBoundingClientRect();
+    return { left, top, right, bottom };
+  });
+
+  const showToast = (page, kind) => page.evaluate((kind) => {
+    window.canvasCore.scheduleAutoSave = () => {};
+    if (kind === 'action') window.showNotification('Layer hidden');
+    if (kind === 'saved') window.showAutosaveNotification('Saved', 'saved');
+  }, kind);
+
+  const toasts = [
+    ['an action toast', 'action'],
+    ['the Saved toast', 'saved'],
+  ];
+
+  for (const [label, kind] of toasts) {
+    test(`${label} keeps the same gap to the open panel as to the canvas edge`, async ({ page }) => {
+      // The panel slides and the toast animates every property, so a box read
+      // mid-transition is neither the closed nor the open position.
+      await page.addStyleTag({ content: '.autosave-notification, .layers-panel { transition: none !important; }' });
+
+      await showToast(page, kind);
+      const canvasArea = await box(page, '.main-content');
+      const closed = await box(page, '#autosave-notification');
+
+      await page.locator('#layers-btn').click();
+      await expect(page.locator('#layers-panel')).toHaveClass(/\bopen\b/);
+      await showToast(page, kind);
+      const panel = await box(page, '#layers-panel');
+      const open = await box(page, '#autosave-notification');
+
+      expect(closed.top).toBeGreaterThanOrEqual(canvasArea.top);
+      expect(open.top).toBe(closed.top);
+      expect(open.right).toBeLessThan(panel.left);
+      // Equal gaps also fail a panel offset left in place once the panel
+      // stops overlaying the canvas area.
+      expect(panel.left - open.right).toBeCloseTo(canvasArea.right - closed.right, 0);
+    });
+  }
+});

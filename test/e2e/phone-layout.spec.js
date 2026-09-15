@@ -123,4 +123,19 @@ test.describe('phone portrait layout', () => {
     });
     expect(content.scrollWidth).toBeLessThanOrEqual(content.clientWidth);
   });
+
+  test('a toast shown over the open layers drawer stays on screen, below the header and beside the drawer', async ({ page }) => {
+    await page.locator('#layers-btn').click();
+    await expect(page.locator('#layers-panel')).toHaveClass(/\bopen\b/);
+    const drawer = await settledBox(page, '#layers-panel');
+
+    await page.evaluate(() => window.showNotification('Layer hidden', { timeout: 10000 }));
+    await expect(page.locator('#autosave-notification')).toHaveClass(/\bshow\b/);
+    const toast = await settledBox(page, '#autosave-notification');
+    const header = await settledBox(page, '.header');
+
+    expect(onScreen(toast)).toBe(true);
+    expect(toast.top).toBeGreaterThanOrEqual(header.bottom);
+    expect(toast.right).toBeLessThanOrEqual(drawer.left);
+  });
 });

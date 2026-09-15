@@ -8,6 +8,7 @@
     --toolbar-separator-height: calc(16px * var(--toolbar-scale));
     --toolbar-radius: calc(8px * var(--toolbar-scale));
     --toolbar-btn-radius: calc(5px * var(--toolbar-scale));
+    --layers-panel-width: 260px;
 }
 
 * {
@@ -25,9 +26,10 @@ body {
 
 /* Autosave notification */
 .autosave-notification {
-    position: fixed;
-    top: 80px;
-    right: 20px;
+    --toast-inset: 20px;
+    position: absolute;
+    top: var(--toast-inset);
+    right: var(--toast-inset);
     background: #4CAF50;
     color: white;
     padding: 8px 16px;
@@ -2248,7 +2250,7 @@ body {
 
 /* Layers Panel */
 .layers-panel {
-    width: 260px;
+    width: var(--layers-panel-width);
     background: #1c1c1e;
     border-left: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
@@ -2265,6 +2267,11 @@ body {
 
 .layers-panel.open {
     transform: translateX(0);
+}
+
+/* The open panel overlays the canvas area, so toasts step left of it. */
+.app-body:has(> .layers-panel.open) .autosave-notification {
+    right: calc(var(--layers-panel-width) + var(--toast-inset));
 }
 
 .layers-panel-header {
