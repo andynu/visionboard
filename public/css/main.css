@@ -2979,3 +2979,36 @@ body {
     min-width: 45px;
     text-align: right;
 }
+
+/* Crop mode toolbar */
+.crop-toolbar {
+    position: fixed;
+    transform: translateX(-50%);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.crop-toolbar-hint {
+    font-size: 13px;
+    color: #6b7280;
+    margin-right: 4px;
+    white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+    .crop-toolbar {
+        background: #1c1c1e;
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .crop-toolbar-hint {
+        color: #8e8e93;
+    }
+}

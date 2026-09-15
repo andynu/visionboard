@@ -66,6 +66,11 @@ const keyboardHelp = (function() {
             { keys: 'Ctrl+Shift+H', description: 'Flip horizontal' },
             { keys: 'Alt+V', description: 'Flip vertical' },
         ]},
+        { category: 'Crop', items: [
+            { keys: 'C', description: 'Crop selected image' },
+            { keys: 'Enter', description: 'Apply crop' },
+            { keys: 'Esc', description: 'Cancel crop' },
+        ]},
         { category: 'Export', items: [
             { keys: 'Ctrl+Shift+E', description: 'Export as image...' },
         ]},

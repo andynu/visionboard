@@ -206,6 +206,11 @@ function getImageMenuItems(selectedCount) {
     items.push({ label: 'Flip Horizontal', action: 'flip-horizontal', icon: 'fa-solid fa-left-right' });
     items.push({ label: 'Flip Vertical', action: 'flip-vertical', icon: 'fa-solid fa-up-down' });
 
+    // Crop options
+    const hasCrop = window.imageCrop && window.imageCrop.hasCrop(contextMenuTarget);
+    items.push({ label: 'Crop', action: 'crop', icon: 'fa-solid fa-crop-simple', shortcut: 'C', disabled: isLocked });
+    items.push({ label: 'Remove Crop', action: 'crop-remove', icon: 'fa-solid fa-expand', disabled: !hasCrop });
+
     items.push({ type: 'separator' });
 
     // Notes
@@ -565,6 +570,20 @@ const ACTION_HANDLERS = {
     'flip-vertical': () => {
         if (window.transform) {
             window.transform.flipSelectedVertical();
+        }
+    },
+
+    // Crop actions
+    'crop': () => {
+        if (contextMenuTarget && window.cropEditor) {
+            window.cropEditor.enter(contextMenuTarget);
+        }
+    },
+
+    'crop-remove': () => {
+        if (window.imageCrop) {
+            const selectedElements = window.selectionAPI.getSelectedElements();
+            window.imageCrop.removeCropFromElements(selectedElements.length > 0 ? selectedElements : [contextMenuTarget]);
         }
     },
 
