@@ -832,3 +832,53 @@ test.describe('toasts stay clear of the open Layers panel (visionboard-fmn)', ()
     });
   }
 });
+
+test.describe('Canvas Navigator rename input stays inside its row (visionboard-3jh)', () => {
+  // Writes are answered in the browser so a rename never reaches storage.
+  const CHILD = '7da80994-8fbf-4ea5-a7ff-d893a6981e48';
+  const tree = {
+    rootCanvases: ['main'],
+    canvases: {
+      main: { name: 'Main Canvas', children: [CHILD], parent: null },
+      [CHILD]: { name: 'Child Canvas', children: [], parent: 'main' },
+    },
+  };
+
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/**', (route) => {
+      const request = route.request();
+      if (request.method() !== 'GET') return route.fulfill({ json: {} });
+      if (new URL(request.url()).pathname === '/api/tree') return route.fulfill({ json: tree });
+      return route.fallback();
+    });
+  });
+
+  test('the rename input takes the label slot and leaves the actions inside the row padding', async ({ page }) => {
+    await page.goto(`/?canvas=${CHILD}`);
+    await expect(page.locator('#breadcrumb .breadcrumb-item.active')).toContainText('Child Canvas');
+    await page.addStyleTag({ content: '.sidebar { transition: none !important; }' });
+    await page.locator('#sidebar-toggle').click();
+    await expect(page.locator('#sidebar')).toHaveClass(/\bopen\b/);
+
+    const row = page.locator(`#canvas-tree .tree-node[data-canvas-id="${CHILD}"] > .tree-item`);
+    const label = await row.locator('.tree-label').evaluate((node) => {
+      const { left, right } = node.getBoundingClientRect();
+      return { left, right };
+    });
+
+    await row.locator('.tree-label').dblclick();
+    await expect(row.locator('.tree-rename-input')).toBeFocused();
+
+    const after = await row.evaluate((item) => {
+      const contentRight = item.getBoundingClientRect().right - parseFloat(getComputedStyle(item).paddingRight);
+      const input = item.querySelector('.tree-rename-input').getBoundingClientRect();
+      const actions = item.querySelector('.tree-actions').getBoundingClientRect();
+      return { contentRight, inputLeft: input.left, inputRight: input.right, actionsRight: actions.right };
+    });
+
+    expect(after.inputRight).toBeLessThanOrEqual(after.contentRight);
+    expect(after.actionsRight).toBeLessThanOrEqual(after.contentRight);
+    expect(after.inputLeft).toBeCloseTo(label.left, 0);
+    expect(after.inputRight).toBeCloseTo(label.right, 0);
+  });
+});
