@@ -254,6 +254,7 @@ function showBackgroundColorPicker() {
     `;
 
     document.body.appendChild(dialog);
+    dialog.classList.add('visible');
 
     let selectedColor = currentColor;
 

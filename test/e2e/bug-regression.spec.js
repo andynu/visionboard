@@ -282,3 +282,38 @@ test.describe('view changes move HTML overlays (visionboard-ssy)', () => {
     expect(afterZoom).toEqual(redrawn);
   });
 });
+
+test.describe('canvas background dialog (visionboard-brn)', () => {
+  test('Set Background Color... opens a visible dialog that applies a preset', async ({ page }) => {
+    const empty = await page.evaluate(() => {
+      // setCanvasBackgroundColor saves through the module-local scheduleAutoSave,
+      // so the save is stubbed at the API rather than on window.canvasCore.
+      window.canvasAPI.update = async () => {};
+      const rect = document.getElementById('canvas').getBoundingClientRect();
+      for (let fy = 0.95; fy > 0.05; fy -= 0.05) {
+        for (let fx = 0.95; fx > 0.05; fx -= 0.05) {
+          const x = rect.left + rect.width * fx;
+          const y = rect.top + rect.height * fy;
+          if (document.elementFromPoint(x, y) === window.canvas.node) return { x, y };
+        }
+      }
+      return null;
+    });
+    expect(empty).not.toBeNull();
+    expect(await page.evaluate(() => window.currentCanvas.backgroundColor)).not.toBe('#424242');
+
+    await page.mouse.click(empty.x, empty.y, { button: 'right' });
+    await page.locator('#context-menu').getByText('Set Background Color...', { exact: true }).click();
+
+    const dialog = page.locator('.bg-color-picker-dialog');
+    await expect(dialog).toHaveCount(1);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Canvas Background' })).toBeVisible();
+
+    await dialog.locator('.bg-preset[data-color="#424242"]').click();
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+
+    expect(await page.evaluate(() => window.currentCanvas.backgroundColor)).toBe('#424242');
+    await expect(dialog).toHaveCount(0);
+  });
+});
