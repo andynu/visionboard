@@ -180,6 +180,12 @@ test.describe('Resize Handles', () => {
             return;
         }
 
+        // Resizing autosaves through canvasCore's internal calls, so stub the API write itself
+        // to keep the tracked main canvas fixture untouched
+        await page.evaluate(() => {
+            window.canvasAPI.update = async () => {};
+        });
+
         // Select first element
         const element = elements.first();
         await element.click();
@@ -189,16 +195,13 @@ test.describe('Resize Handles', () => {
         const initialBox = await element.boundingBox();
         console.log('Initial size:', initialBox.width, 'x', initialBox.height);
 
-        // Find the SE resize handle (bottom-right)
-        const seHandle = page.locator('.resize-handle.se-resize').first();
+        // Every element owns a hidden handle set, so take the SE handle belonging to the selected element
+        const seHandleId = await element.evaluate(el =>
+            el.getAttribute('data-resize-handles-ids').split(',')
+                .find(id => document.getElementById(id).classList.contains('se-resize')));
+        const seHandle = page.locator(`[id="${seHandleId}"]`);
+        await expect(seHandle).toHaveCSS('opacity', '1');
         const handleBox = await seHandle.boundingBox();
-
-        if (!handleBox) {
-            console.log('SE handle not found or not visible');
-            await page.screenshot({ path: 'test-results/resize-handle-missing.png' });
-            test.skip();
-            return;
-        }
 
         // Drag the handle to resize
         await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
