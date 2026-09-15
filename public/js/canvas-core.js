@@ -302,9 +302,9 @@ function reattachEventListeners() {
     // Use more reliable approach: listen at SVG container level and delegate to elements
     const svgContainer = document.querySelector('#canvas svg');
     if (svgContainer) {
-        // Remove existing listener if any
+        // Remove the previous render's listener; removal only matches with the same capture flag
         if (svgContainer._elementClickHandler) {
-            svgContainer.removeEventListener('click', svgContainer._elementClickHandler);
+            svgContainer.removeEventListener('click', svgContainer._elementClickHandler, true);
         }
 
         // Create unified click handler for all canvas elements
@@ -362,7 +362,7 @@ function reattachEventListeners() {
 
                 if (elementToSelect && elementToSelect.node) {
                     try {
-                        window.elementsAPI.selectElement(elementToSelect);
+                        window.elementsAPI.selectElement(elementToSelect, event);
                     } catch (error) {
                         console.error('Selection failed:', error);
                     }

@@ -136,6 +136,76 @@ test.describe('Element Selection', () => {
     });
 });
 
+// Frame the first two images of the main canvas on screen; returns their ids.
+async function frameFirstTwoImages(page) {
+    return page.evaluate(() => {
+        const images = window.currentCanvas.elements.filter(e => e.type === 'image').slice(0, 2);
+        const minX = Math.min(...images.map(e => e.x));
+        const minY = Math.min(...images.map(e => e.y));
+        const maxX = Math.max(...images.map(e => e.x + e.width));
+        const maxY = Math.max(...images.map(e => e.y + e.height));
+        const pad = 100;
+        window.canvas.viewbox(minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2);
+        return images.map(e => e.id);
+    });
+}
+
+// Resolves once the delegated click handler has been re-attached after the render.
+async function rerenderCanvas(page) {
+    await page.evaluate(async () => {
+        const svg = document.querySelector('#canvas svg');
+        const previous = svg._elementClickHandler;
+        await window.canvasCore.renderCanvas();
+        await new Promise(resolve => {
+            const check = () => (svg._elementClickHandler !== previous ? resolve() : setTimeout(check, 20));
+            check();
+        });
+    });
+}
+
+function selectedIds(page) {
+    return page.evaluate(() => window.selectionAPI.getSelectedElements().map(e => e.node.id));
+}
+
+// Real pointer input on images. Saving is stubbed so the tracked main canvas fixture is never written.
+test.describe('Selection modifier keys', () => {
+    let imageIds;
+
+    test.beforeEach(async ({ page }) => {
+        await page.goto('/');
+        await page.waitForFunction(
+            () => window.currentCanvas && window.canvas &&
+                window.currentCanvas.elements.filter(e => e.type === 'image' && document.getElementById(e.id)).length >= 2 &&
+                document.querySelector('#canvas svg')._elementClickHandler,
+            undefined,
+            { timeout: 10000 }
+        );
+        await page.evaluate(() => {
+            window.canvasCore.scheduleAutoSave = () => {};
+            window.canvasCore.saveCanvas = async () => {};
+        });
+        imageIds = await frameFirstTwoImages(page);
+    });
+
+    test('shift+click adds an image to an image selection', async ({ page }) => {
+        const [first, second] = imageIds;
+        await page.locator(`#${first}`).click();
+        await page.locator(`#${second}`).click({ modifiers: ['Shift'] });
+
+        expect(await selectedIds(page)).toEqual([first, second]);
+    });
+
+    test('ctrl+click toggles an image in the selection after the canvas re-renders', async ({ page }) => {
+        await rerenderCanvas(page);
+        const [first, second] = imageIds;
+        await page.locator(`#${first}`).click();
+        await page.locator(`#${second}`).click({ modifiers: ['Control'] });
+        await page.locator(`#${first}`).click({ modifiers: ['Control'] });
+
+        expect(await selectedIds(page)).toEqual([second]);
+    });
+});
+
 test.describe('Resize Handles', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/');
