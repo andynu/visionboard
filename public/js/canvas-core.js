@@ -49,6 +49,8 @@ function initializeCanvas() {
         window.dispatchEvent(new CustomEvent('viewBoxChanged'));
     }).observe(canvas.node, { attributes: true, attributeFilter: ['viewBox'] });
 
+    keepViewOnResize(canvasContainer);
+
     // Expose canvas globally for tool manager
     window.canvas = canvas;
 
@@ -69,6 +71,35 @@ function initializeCanvas() {
 
     // Add canvas panning functionality
     setupCanvasPanning();
+}
+
+// The SVG fits its viewBox to #canvas, so a fixed viewBox rescales the board
+// whenever the canvas area changes size (window resize, docked panels).
+// Scaling the viewBox by the same ratio around its centre keeps zoom and centre.
+function keepViewOnResize(canvasContainer) {
+    let width = 0;
+    let height = 0;
+
+    new ResizeObserver(([entry]) => {
+        const newWidth = entry.contentRect.width;
+        const newHeight = entry.contentRect.height;
+        // A hidden area measures zero; rescale from the last visible size when it returns.
+        if (!newWidth || !newHeight) return;
+
+        if (width && height && (newWidth !== width || newHeight !== height)) {
+            const vb = canvas.viewbox();
+            const vbWidth = vb.width * newWidth / width;
+            const vbHeight = vb.height * newHeight / height;
+            canvas.viewbox(
+                vb.x + (vb.width - vbWidth) / 2,
+                vb.y + (vb.height - vbHeight) / 2,
+                vbWidth,
+                vbHeight
+            );
+        }
+        width = newWidth;
+        height = newHeight;
+    }).observe(canvasContainer);
 }
 
 async function loadCanvas(canvasId) {

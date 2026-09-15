@@ -236,9 +236,9 @@ test.describe('view changes move HTML overlays (visionboard-ssy)', () => {
       expect(result.maxDrift, `${action} drift`).toBeLessThan(1);
     }
 
-    // Window resize rescales the board without touching the viewBox attribute.
+    // Window resize, which rescales the viewBox from a ResizeObserver.
     await page.setViewportSize({ width: 1000, height: 640 });
-    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     expect(await drift()).toBeLessThan(1);
   });
 
@@ -461,11 +461,11 @@ test.describe('resize handles keep their screen size at any zoom (visionboard-i0
       expectScreenSized(await measure(page, id), 'selected');
     }
 
-    // The board rescales with the window without a viewBox change.
+    // A window resize keeps the zoom but moves the element on screen.
     await page.setViewportSize({ width: 900, height: 600 });
-    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const resized = await measure(page, id);
-    expect(resized.zoom).not.toBeCloseTo(4, 1);
+    expect(resized.zoom).toBeCloseTo(4, 3);
     expectScreenSized(resized, 'after window resize');
   });
 
@@ -475,5 +475,110 @@ test.describe('resize handles keep their screen size at any zoom (visionboard-i0
     await zoomTo(page, id, 4);
     await select(page, id);
     expectScreenSized(await measure(page, id), 'newly selected');
+  });
+});
+
+test.describe('canvas keeps its zoom and centre when its area resizes (visionboard-u52)', () => {
+  // Shows an image at 100%, centred in the canvas area, and returns its id.
+  const imageAt100 = (page) => page.evaluate(() => {
+    window.canvasCore.scheduleAutoSave = () => {};
+    const id = window.currentCanvas.elements.find(e => e.type === 'image' && !e.crop).id;
+    const el = window.SVG.adopt(document.getElementById(id));
+    const container = document.getElementById('canvas');
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    const cx = el.x() + el.width() / 2;
+    const cy = el.y() + el.height() / 2;
+    window.canvas.viewbox(cx - width / 2, cy - height / 2, width, height);
+    return id;
+  });
+
+  // ResizeObserver callbacks run after a frame's animation callbacks.
+  const settle = (page) => page.evaluate(
+    () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  );
+
+  // Zoom in screen pixels per board unit, the image's on-screen size, and the
+  // board point under the centre of the canvas area.
+  const measure = (page, id) => page.evaluate((elementId) => {
+    const svg = window.canvas.node;
+    const ctm = svg.getScreenCTM();
+    const area = document.getElementById('canvas').getBoundingClientRect();
+    const point = svg.createSVGPoint();
+    point.x = area.left + area.width / 2;
+    point.y = area.top + area.height / 2;
+    const centre = point.matrixTransform(ctm.inverse());
+    const image = document.getElementById(elementId).getBoundingClientRect();
+    return {
+      areaWidth: area.width,
+      areaHeight: area.height,
+      zoomX: ctm.a,
+      zoomY: ctm.d,
+      imageWidth: image.width,
+      imageHeight: image.height,
+      centreX: centre.x,
+      centreY: centre.y,
+    };
+  }, id);
+
+  const expectSameView = (after, before, label) => {
+    expect(after.zoomX, `${label} horizontal zoom`).toBeCloseTo(before.zoomX, 3);
+    expect(after.zoomY, `${label} vertical zoom`).toBeCloseTo(before.zoomY, 3);
+    expect(after.imageWidth, `${label} image width`).toBeCloseTo(before.imageWidth, 1);
+    expect(after.imageHeight, `${label} image height`).toBeCloseTo(before.imageHeight, 1);
+    expect(after.centreX, `${label} centre x`).toBeCloseTo(before.centreX, 1);
+    expect(after.centreY, `${label} centre y`).toBeCloseTo(before.centreY, 1);
+  };
+
+  test('narrowing the canvas area by 280px keeps an image at 100% the same size and the same centre', async ({ page }) => {
+    const id = await imageAt100(page);
+    await settle(page);
+    const before = await measure(page, id);
+    expect(before.zoomX).toBeCloseTo(1, 3);
+
+    // A docked panel takes width from the canvas area without resizing the window.
+    await page.evaluate((width) => {
+      document.getElementById('canvas').style.width = `${width}px`;
+    }, before.areaWidth - 280);
+    await settle(page);
+    const narrowed = await measure(page, id);
+    expect(narrowed.areaWidth).toBeCloseTo(before.areaWidth - 280, 0);
+    expectSameView(narrowed, before, 'narrowed');
+
+    await page.evaluate(() => { document.getElementById('canvas').style.width = ''; });
+    await settle(page);
+    const restored = await measure(page, id);
+    expect(restored.areaWidth).toBeCloseTo(before.areaWidth, 0);
+    expectSameView(restored, before, 'restored');
+  });
+
+  test('resizing the window keeps the zoom and the centre', async ({ page }) => {
+    const id = await imageAt100(page);
+    await settle(page);
+    const before = await measure(page, id);
+
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: viewport.width - 280, height: viewport.height - 120 });
+    await settle(page);
+    const resized = await measure(page, id);
+    expect(resized.areaWidth).toBeLessThan(before.areaWidth);
+    expect(resized.areaHeight).toBeLessThan(before.areaHeight);
+    expectSameView(resized, before, 'window resize');
+  });
+
+  test('hiding the canvas area, resizing it and showing it again keeps the view', async ({ page }) => {
+    const id = await imageAt100(page);
+    await settle(page);
+    const before = await measure(page, id);
+
+    await page.evaluate(() => { document.getElementById('canvas').style.display = 'none'; });
+    await settle(page);
+    await page.evaluate((width) => {
+      const area = document.getElementById('canvas');
+      area.style.width = `${width}px`;
+      area.style.display = '';
+    }, before.areaWidth - 280);
+    await settle(page);
+    expectSameView(await measure(page, id), before, 'shown again');
   });
 });
