@@ -768,21 +768,11 @@ test.describe('toast styles come from the toast type (visionboard-7ng, visionboa
   const LABELS = {
     action: 'an action toast',
     error: 'an error toast',
-    saving: 'Saving...',
-    saved: 'Saved',
-    saveFailed: 'Save failed',
   };
 
-  const show = (page, kind) => page.evaluate(async (kind) => {
+  const show = (page, kind) => page.evaluate((kind) => {
     if (kind === 'action') window.showNotification('Aligned left');
     if (kind === 'error') window.showNotification('Upload failed', { type: 'error' });
-    if (kind === 'saving') window.canvasCore.scheduleAutoSave();
-    if (kind === 'saved') await window.canvasCore.saveCanvas();
-    if (kind === 'saveFailed') {
-      window.canvasAPI.update = async () => { throw new Error('offline'); };
-      await window.canvasCore.saveCanvas();
-      window.canvasAPI.update = async () => {};
-    }
   }, kind);
 
   const toastStyle = (page) => page.locator('#autosave-notification').evaluate((node) => {
@@ -812,16 +802,12 @@ test.describe('toast styles come from the toast type (visionboard-7ng, visionboa
     // The toast animates every property, so a colour read mid-transition is
     // neither the old colour nor the new one.
     await page.addStyleTag({ content: '.autosave-notification { transition: none !important; }' });
-    await page.evaluate(() => { window.canvasAPI.update = async () => {}; });
   });
 
   // The earlier toast has the other style, so anything it leaves behind shows.
   const cases = [
-    ['action', 'neutral', INFO, 'saveFailed'],
-    ['saving', 'neutral', INFO, 'saveFailed'],
-    ['saved', 'neutral', INFO, 'error'],
+    ['action', 'neutral', INFO, 'error'],
     ['error', 'red', ERROR, 'action'],
-    ['saveFailed', 'red', ERROR, 'saved'],
   ];
 
   for (const [kind, name, expected, earlier] of cases) {
@@ -850,27 +836,16 @@ test.describe('one hide timer for every toast (visionboard-enc)', () => {
 
   test.beforeEach(async ({ page }) => {
     await page.clock.install();
-    await page.evaluate(() => { window.canvasAPI.update = async () => {}; });
   });
 
-  test('Saving... stays up past the timeout of the action toast it replaced', async ({ page }) => {
+  test('a toast stays up past the timeout of the toast it replaced', async ({ page }) => {
     await page.evaluate(() => window.showNotification('Aligned left', { timeout: 1000 }));
     await page.clock.runFor(500);
-    await page.evaluate(() => window.canvasCore.scheduleAutoSave());
-    // Past the action toast's timeout, short of the autosave debounce.
+    await page.evaluate(() => window.showNotification('Upload failed', { type: 'error', timeout: 3000 }));
+    // Past the first toast's timeout.
     await page.clock.runFor(1000);
 
-    expect(await toastState(page)).toEqual({ text: 'Saving...', shown: true });
-  });
-
-  test('an action toast stays up past the timeout of the Saved toast it replaced', async ({ page }) => {
-    await page.evaluate(() => window.canvasCore.saveCanvas());
-    await page.clock.runFor(500);
-    await page.evaluate(() => window.showNotification('Zoom to fit', { timeout: 3000 }));
-    // Past the Saved toast's timeout.
-    await page.clock.runFor(1500);
-
-    expect(await toastState(page)).toEqual({ text: 'Zoom to fit', shown: true });
+    expect(await toastState(page)).toEqual({ text: 'Upload failed', shown: true });
   });
 });
 
@@ -880,15 +855,14 @@ test.describe('toasts stay clear of the open Layers panel (visionboard-fmn)', ()
     return { left, top, right, bottom };
   });
 
-  const showToast = (page, kind) => page.evaluate(async (kind) => {
-    window.canvasAPI.update = async () => {};
+  const showToast = (page, kind) => page.evaluate((kind) => {
     if (kind === 'action') window.showNotification('Layer hidden');
-    if (kind === 'saved') await window.canvasCore.saveCanvas();
+    if (kind === 'error') window.showNotification('Upload failed', { type: 'error' });
   }, kind);
 
   const toasts = [
     ['an action toast', 'action'],
-    ['the Saved toast', 'saved'],
+    ['an error toast', 'error'],
   ];
 
   for (const [label, kind] of toasts) {

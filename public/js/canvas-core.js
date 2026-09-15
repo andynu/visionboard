@@ -4,6 +4,10 @@
 let canvas = null;
 let currentCanvas = null;
 let autoSaveTimeout = null;
+// Saves are numbered so one that settles after a later save cannot override its outcome.
+let savesStarted = 0;
+let latestSettledSave = 0;
+let lastSaveFailed = false;
 let isPanning = false;
 let panStart = { x: 0, y: 0 };
 let viewBoxStart = { x: 0, y: 0, width: 0, height: 0 };
@@ -415,31 +419,49 @@ function updateElementPosition(element) {
     }
 }
 
+// A failure stays on the indicator until a later save succeeds.
+function showSaveStatus() {
+    let state = 'saved';
+    if (lastSaveFailed) {
+        state = 'failed';
+    } else if (autoSaveTimeout !== null || savesStarted > latestSettledSave) {
+        state = 'saving';
+    }
+    window.saveStatus?.show(state);
+}
+
 async function saveCanvas() {
     if (!currentCanvas) return;
 
+    // A save writes the whole canvas, so it also covers an edit still waiting on the debounce.
+    clearTimeout(autoSaveTimeout);
+    autoSaveTimeout = null;
+
+    const saveId = ++savesStarted;
+    showSaveStatus();
+
+    let failed = false;
     try {
         await window.canvasAPI.update(currentCanvas.id, currentCanvas);
-        showNotification('Saved', { timeout: CONFIG.autosave.savedNotificationDelay });
     } catch (error) {
         console.error('Error saving canvas:', error);
-        showNotification('Save failed', { type: 'error', timeout: CONFIG.autosave.savedNotificationDelay });
+        failed = true;
     }
+
+    if (saveId > latestSettledSave) {
+        latestSettledSave = saveId;
+        lastSaveFailed = failed;
+    }
+    showSaveStatus();
 }
 
 function scheduleAutoSave() {
-    // Clear existing timeout
-    if (autoSaveTimeout) {
-        clearTimeout(autoSaveTimeout);
-    }
-
-    // Show saving notification
-    showNotification('Saving...', { timeout: CONFIG.autosave.savingNotificationDelay });
-
-    // Schedule save after debounce delay
+    clearTimeout(autoSaveTimeout);
     autoSaveTimeout = setTimeout(() => {
+        autoSaveTimeout = null;
         saveCanvas();
     }, CONFIG.autosave.debounceDelay);
+    showSaveStatus();
 }
 
 // Canvas panning functionality
@@ -841,7 +863,6 @@ document.addEventListener('keydown', (event) => {
 });
 
 // Event listeners for toolbar buttons
-document.getElementById('save-btn').addEventListener('click', saveCanvas);
 document.getElementById('new-folder-btn').addEventListener('click', (event) => showNewFolderDialog(event.currentTarget));
 
 // Export for use by other modules

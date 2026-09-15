@@ -31,7 +31,7 @@ const deleteConfirm = {
 
 test.describe('in-app dialog (visionboard-87j)', () => {
   test('a prompt opens with its text focused and selected, and Enter answers the trimmed text', async ({ page }) => {
-    await page.locator('#save-btn').focus();
+    await page.locator('#new-canvas-btn').focus();
     await ask(page, 'prompt', namePrompt);
 
     await expect(dialog(page).getByRole('dialog')).toBeVisible();
@@ -45,11 +45,11 @@ test.describe('in-app dialog (visionboard-87j)', () => {
 
     await expect(dialog(page)).toHaveCount(0);
     await expect.poll(() => answer(page)).toBe('Moodboard');
-    await expect(page.locator('#save-btn')).toBeFocused();
+    await expect(page.locator('#new-canvas-btn')).toBeFocused();
   });
 
   test('Escape cancels a prompt and returns focus to the control that opened it', async ({ page }) => {
-    await page.locator('#save-btn').focus();
+    await page.locator('#new-canvas-btn').focus();
     await ask(page, 'prompt', namePrompt);
     await expect(dialog(page).getByRole('textbox', { name: 'Name' })).toBeFocused();
 
@@ -57,7 +57,7 @@ test.describe('in-app dialog (visionboard-87j)', () => {
 
     await expect(dialog(page)).toHaveCount(0);
     await expect.poll(() => answer(page)).toBeNull();
-    await expect(page.locator('#save-btn')).toBeFocused();
+    await expect(page.locator('#new-canvas-btn')).toBeFocused();
   });
 
   test('Enter and Create do nothing while the name is blank', async ({ page }) => {

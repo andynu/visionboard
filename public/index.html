@@ -55,7 +55,11 @@
                 <button id="undo-btn" title="Undo (Ctrl+Z)" disabled><i class="fas fa-rotate-left"></i></button>
                 <button id="redo-btn" title="Redo (Ctrl+Shift+Z)" disabled><i class="fas fa-rotate-right"></i></button>
                 <div class="toolbar-separator"></div>
-                <button id="save-btn" title="Save"><i class="far fa-floppy-disk"></i></button>
+                <button id="save-status" class="save-status" data-state="saved" title="Save now" aria-live="polite">
+                    <span class="save-status-saving"><i class="fas fa-arrows-rotate" aria-hidden="true"></i>Saving...</span>
+                    <span class="save-status-saved"><i class="fas fa-check" aria-hidden="true"></i>Saved</span>
+                    <span class="save-status-failed"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>Save failed</span>
+                </button>
                 <div class="toolbar-separator"></div>
                 <button id="export-png-btn" title="Export PNG"><i class="far fa-image"></i></button>
                 <button id="export-json-btn" title="Export JSON"><i class="far fa-file-code"></i></button>
@@ -151,6 +155,7 @@
     <script src="js/crop-editor.js"></script>
     <script src="js/canvas-elements.js"></script>
     <script src="js/canvas-core.js"></script>
+    <script src="js/save-status.js"></script>
     <script src="js/undo-redo.js"></script>
     <script src="js/keyboard-help.js"></script>
     <script src="js/clipboard.js"></script>

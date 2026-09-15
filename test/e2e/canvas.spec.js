@@ -17,7 +17,7 @@ test.describe('Canvas Basic Functionality', () => {
         // Toolbar buttons exist
         await expect(page.locator('#upload-btn')).toBeVisible();
         await expect(page.locator('#new-folder-btn')).toBeVisible();
-        await expect(page.locator('#save-btn')).toBeVisible();
+        await expect(page.locator('#save-status')).toBeVisible();
         await expect(page.locator('#grid-btn')).toBeVisible();
         await expect(page.locator('#snap-btn')).toBeVisible();
     });

@@ -44,8 +44,6 @@ const CONFIG = {
   // Autosave settings
   autosave: {
     debounceDelay: 2000, // ms before auto-save triggers
-    savingNotificationDelay: 3000, // ms to show "saving" message
-    savedNotificationDelay: 1500, // ms to show "saved" message
   },
 
   // Selection indicator

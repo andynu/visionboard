@@ -223,6 +223,37 @@ body {
     margin: 0 var(--toolbar-padding);
 }
 
+/* Autosave status. The three labels share one grid cell, so the indicator is as
+   wide as the longest and the toolbar does not shift when the state changes. */
+.toolbar .save-status {
+    display: inline-grid;
+    width: auto;
+    padding: 0 calc(var(--toolbar-padding) * 2);
+    font-size: calc(var(--toolbar-btn-font) * 0.85);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.save-status > span {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    visibility: hidden;
+}
+
+.save-status[data-state="saving"] > .save-status-saving,
+.save-status[data-state="saved"] > .save-status-saved,
+.save-status[data-state="failed"] > .save-status-failed {
+    visibility: visible;
+}
+
+/* The error toast's red, which holds AA contrast on the toolbar background. */
+.toolbar .save-status[data-state="failed"],
+.toolbar .save-status[data-state="failed"]:hover {
+    color: #ff453a;
+}
+
 /* Drawing Tools Styles */
 .drawing-tools {
     display: flex;
