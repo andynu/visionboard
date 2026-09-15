@@ -12,7 +12,7 @@ Quick reference for all 37 frontend JavaScript modules in `public/js/`.
 | `canvas-resize.js` | Resize handle creation, positioning, and resize interaction |
 | `config.js` | Centralized application configuration constants |
 | `notification.js` | Toast notification system for user feedback |
-| `save-status.js` | Toolbar autosave indicator (Saving..., Saved, Save failed) that saves on click |
+| `save-status.js` | Toolbar autosave indicator (Saving..., Saved, Save failed); click or Ctrl+S saves now |
 | `selection.js` | Single and multi-element selection state management |
 
 ## User Interaction

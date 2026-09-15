@@ -9,7 +9,9 @@ test.beforeEach(async ({ page }) => {
   );
   await page.goto('/');
   await page.waitForFunction(() => window.currentCanvas && window.canvas && window.canvasCore, { timeout: 10000 });
-  await page.clock.install();
+  // Paused, so the autosave debounce fires only when a test runs the clock.
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
   await page.evaluate(() => {
     window.saves = 0;
     window.failSaves = false;
@@ -153,5 +155,69 @@ test.describe('autosave status indicator (visionboard-1sl)', () => {
     await page.clock.runFor(100);
 
     expect(await statusText(page)).toBe('Saved');
+  });
+});
+
+test.describe('Ctrl+S saves now (visionboard-1sl)', () => {
+  // A window listener runs after every document listener, so it sees whether one prevented the default.
+  const recordSaveKey = (page) => page.evaluate(() => {
+    window.saveKeyPrevented = [];
+    window.addEventListener('keydown', (event) => {
+      if (event.key.toLowerCase() === 's') window.saveKeyPrevented.push(event.defaultPrevented);
+    });
+  });
+  const prevented = (page) => page.evaluate(() => window.saveKeyPrevented);
+
+  for (const key of ['Control+s', 'Meta+s']) {
+    test(`${key} saves without waiting for the debounce and keeps the key from the browser`, async ({ page }) => {
+      await recordSaveKey(page);
+      await edit(page);
+
+      await page.keyboard.press(key);
+
+      await expect.poll(() => saves(page)).toBe(1);
+      await expect.poll(() => statusText(page)).toBe('Saved');
+      expect(await prevented(page)).toEqual([true]);
+      await page.clock.runFor(await debounce(page));
+      expect(await saves(page)).toBe(1);
+    });
+  }
+
+  test('Ctrl+S saves while focus is in a text field', async ({ page }) => {
+    await recordSaveKey(page);
+    await page.evaluate(() => {
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      input.focus();
+    });
+
+    await page.keyboard.press('Control+s');
+
+    await expect.poll(() => saves(page)).toBe(1);
+    expect(await prevented(page)).toEqual([true]);
+  });
+
+  test('plain S still toggles snap, and Ctrl+S does not', async ({ page }) => {
+    const snap = () => page.evaluate(() => window.gridSnap.isSnapEnabled());
+    const before = await snap();
+
+    await page.keyboard.press('Control+s');
+    await expect.poll(() => saves(page)).toBe(1);
+    expect(await snap()).toBe(before);
+
+    await page.keyboard.press('s');
+    expect(await snap()).toBe(!before);
+    expect(await saves(page)).toBe(1);
+  });
+
+  test('the ? overlay and the indicator tooltip name the shortcut', async ({ page }) => {
+    await page.evaluate(() => window.keyboardHelp.show());
+    const items = await page.locator('.keyboard-help-overlay li').evaluateAll((nodes) => nodes.map((node) => [
+      node.querySelector('.keyboard-help-keys').textContent,
+      node.querySelector('.keyboard-help-desc').textContent,
+    ]));
+
+    expect(items).toContainEqual(['Ctrl+S', 'Save now']);
+    await expect(indicator(page)).toHaveAttribute('title', 'Save now (Ctrl+S)');
   });
 });

@@ -16,6 +16,7 @@ const keyboardHelp = (function() {
             { keys: 'R', description: 'Rectangle tool' },
         ]},
         { category: 'Editing', items: [
+            { keys: 'Ctrl+S', description: 'Save now' },
             { keys: 'Ctrl+Z', description: 'Undo' },
             { keys: 'Ctrl+Shift+Z', description: 'Redo' },
             { keys: 'Ctrl+C', description: 'Copy selected elements' },
