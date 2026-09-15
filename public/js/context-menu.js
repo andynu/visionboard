@@ -810,6 +810,25 @@ function resetCanvasView() {
 }
 
 /**
+ * Store changed element data on the element and in the current canvas, then autosave.
+ * data('elementData') returns a parsed copy, so changes to it reach the canvas only here.
+ * @param {object} element - SVG.js element
+ * @param {object} elementData - The changed element data
+ */
+function writeElementData(element, elementData) {
+    element.data('elementData', elementData);
+
+    const currentCanvas = window.canvasCore.getCurrentCanvas();
+    if (currentCanvas) {
+        const index = currentCanvas.elements.findIndex(el => el.id === elementData.id);
+        if (index !== -1) {
+            currentCanvas.elements[index] = elementData;
+        }
+        window.canvasCore.scheduleAutoSave();
+    }
+}
+
+/**
  * Rename a folder element on the canvas
  * @param {object} folderElement - SVG.js group element
  * @param {object} elementData - Element data with name and targetCanvasId
@@ -822,12 +841,11 @@ async function renameFolderElement(folderElement, elementData, newName) {
             window.undoRedoManager.recordState();
         }
 
-        // Update element data
         elementData.name = newName;
-        folderElement.data('elementData', elementData);
+        writeElementData(folderElement, elementData);
 
         // Update the visual text label in the folder group
-        const textElement = folderElement.find('text').first();
+        const textElement = folderElement.select('text').first();
         if (textElement) {
             textElement.text(newName);
         }
@@ -836,9 +854,6 @@ async function renameFolderElement(folderElement, elementData, newName) {
         if (elementData.targetCanvasId && window.renameCanvas) {
             await window.renameCanvas(elementData.targetCanvasId, newName);
         }
-
-        // Save current canvas
-        window.canvasCore.saveCurrentCanvas();
     } catch (error) {
         console.error('Error renaming folder:', error);
         alert('Failed to rename folder');

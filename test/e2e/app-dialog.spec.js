@@ -207,4 +207,36 @@ test.describe('folders name through the in-app dialog (visionboard-87j)', () => 
     await expect(page.locator(`[id="${FOLDER}"] text`)).toHaveText('Test Folder');
     expect(nativeDialogs).toEqual([]);
   });
+
+  test('confirming Rename in a folder menu renames its label, its canvas data and the canvas it opens', async ({ page }) => {
+    const FOLDER = 'element-fpib3fjlq';
+    const TARGET = '26ceeb08-91e9-45ed-a7d1-8b7022459ec1';
+    await page.evaluate(() => {
+      window.renamedWith = null;
+      window.renameCanvas = async (id, name) => { window.renamedWith = { id, name }; };
+    });
+    const nativeDialogs = [];
+    page.on('dialog', async (native) => {
+      nativeDialogs.push(native.type());
+      await native.dismiss();
+    });
+    const saved = page.waitForRequest((request) =>
+      request.method() === 'PUT' &&
+      new URL(request.url()).pathname === '/api/canvas/main' &&
+      request.postDataJSON().elements.some((e) => e.id === FOLDER && e.name === 'Moodboards')
+    );
+
+    await page.locator(`[id="${FOLDER}"]`).click({ button: 'right' });
+    await page.locator('#context-menu .context-menu-item', { hasText: 'Rename' }).click();
+    await expect(dialog(page).getByRole('textbox', { name: 'Name' })).toBeFocused();
+    await page.keyboard.type('Moodboards');
+    await page.keyboard.press('Enter');
+
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.locator(`[id="${FOLDER}"] text`)).toHaveText('Moodboards');
+    await expect.poll(() => page.evaluate(() => window.renamedWith)).toEqual({ id: TARGET, name: 'Moodboards' });
+    expect(await page.evaluate((id) => window.currentCanvas.elements.find((e) => e.id === id).name, FOLDER)).toBe('Moodboards');
+    await saved;
+    expect(nativeDialogs).toEqual([]);
+  });
 });
