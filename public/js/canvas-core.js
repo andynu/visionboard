@@ -7,7 +7,6 @@ let autoSaveTimeout = null;
 let isPanning = false;
 let panStart = { x: 0, y: 0 };
 let viewBoxStart = { x: 0, y: 0, width: 0, height: 0 };
-let zoomLevel = 1.0;
 let lastMousePosition = { x: 0, y: 0 };
 
 /**
@@ -600,20 +599,24 @@ function setupCanvasPanning() {
         const mouseX = event.clientX - rect.left;
         const mouseY = event.clientY - rect.top;
 
-        // Calculate zoom factor
-        const zoomDirection = event.deltaY > 0 ? -1 : 1;
-        const zoomFactor = 1 + (CONFIG.zoom.speed * zoomDirection);
+        const vbox = canvas.viewbox();
 
-        // Calculate new zoom level and clamp it
-        const newZoomLevel = zoomLevel * zoomFactor;
-        if (newZoomLevel < CONFIG.zoom.min || newZoomLevel > CONFIG.zoom.max) {
+        // Zoom is read from the viewBox because the zoom controls and window
+        // resizes set it directly. A step stops at a limit; a zoom already past
+        // one can still step back toward the allowed range.
+        const zoomDirection = event.deltaY > 0 ? -1 : 1;
+        const zoom = Math.min(
+            canvasContainer.clientWidth / vbox.width,
+            canvasContainer.clientHeight / vbox.height
+        );
+        const steppedZoom = zoom * (1 + CONFIG.zoom.speed * zoomDirection);
+        const newZoom = zoomDirection > 0
+            ? Math.min(steppedZoom, Math.max(zoom, CONFIG.zoom.max))
+            : Math.max(steppedZoom, Math.min(zoom, CONFIG.zoom.min));
+        const zoomFactor = newZoom / zoom;
+        if (Math.abs(zoomFactor - 1) < 1e-6) {
             return;
         }
-
-        zoomLevel = newZoomLevel;
-
-        // Get current viewbox
-        const vbox = canvas.viewbox();
 
         // Convert mouse position to SVG coordinates before zoom
         const svgMouseX = vbox.x + (mouseX / canvasContainer.clientWidth) * vbox.width;

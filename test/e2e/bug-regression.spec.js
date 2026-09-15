@@ -582,3 +582,95 @@ test.describe('canvas keeps its zoom and centre when its area resizes (visionboa
     expectSameView(await measure(page, id), before, 'shown again');
   });
 });
+
+test.describe('wheel zoom limits apply to the zoom on screen (visionboard-3qv)', () => {
+  // The browser keeps viewBox values as float32, so a zoom read back from it
+  // agrees with the expected value to about seven significant digits.
+  const ZOOM_DIGITS = 4;
+
+  // Runs a zoom control, or nothing for the view the canvas loads with, and
+  // waits for its animated viewBox transition to finish.
+  const startFrom = (page, action) => page.evaluate((action) => new Promise((resolve) => {
+    window.canvasCore.scheduleAutoSave = () => {};
+    if (!action) return resolve();
+    if (action === 'zoomToSelection') {
+      const id = window.currentCanvas.elements.find(e => e.type === 'image' && !e.crop).id;
+      window.selectionAPI.clearSelection();
+      window.selectionAPI.selectElement(window.SVG.adopt(document.getElementById(id)), window.canvas);
+    }
+    const start = window.canvas.node.getAttribute('viewBox');
+    let last = start;
+    let stableFrames = 0;
+    let frames = 0;
+    window.zoomControls[action]();
+    function sample() {
+      const current = window.canvas.node.getAttribute('viewBox');
+      stableFrames = current === last ? stableFrames + 1 : 0;
+      last = current;
+      frames++;
+      if ((current !== start && stableFrames >= 3) || frames > 180) resolve();
+      else requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  }), action);
+
+  // Wheel steps at the centre of the canvas area, dispatched in-page so every
+  // step reaches the handler. Returns the zoom (screen pixels per board unit)
+  // after each step.
+  const wheel = (page, deltaY, steps) => page.evaluate(({ deltaY, steps }) => {
+    const area = document.getElementById('canvas');
+    const rect = area.getBoundingClientRect();
+    const zooms = [];
+    for (let i = 0; i < steps; i++) {
+      area.dispatchEvent(new WheelEvent('wheel', {
+        deltaY,
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2,
+        bubbles: true,
+        cancelable: true,
+      }));
+      zooms.push(window.canvas.node.getScreenCTM().a);
+    }
+    return zooms;
+  }, { deltaY, steps });
+
+  const limits = (page) => page.evaluate(() => ({ min: window.CONFIG.zoom.min, max: window.CONFIG.zoom.max }));
+
+  const starts = [
+    ['canvas load', null],
+    ['Zoom to Fit', 'zoomToFitAll'],
+    ['Zoom to Selection', 'zoomToSelection'],
+    ['Zoom 100%', 'zoomTo100'],
+  ];
+
+  for (const [label, action] of starts) {
+    test(`wheel zoom stops at CONFIG.zoom.min and max after ${label}`, async ({ page }) => {
+      const { min, max } = await limits(page);
+      await startFrom(page, action);
+
+      const out = await wheel(page, 100, 80);
+      expect(Math.min(...out), `${label}: lowest zoom`).toBeGreaterThanOrEqual(min * (1 - 1e-6));
+      expect(out.at(-1), `${label}: zoom where wheeling out stops`).toBeCloseTo(min, ZOOM_DIGITS);
+
+      const zoomedIn = await wheel(page, -100, 80);
+      expect(Math.max(...zoomedIn), `${label}: highest zoom`).toBeLessThanOrEqual(max * (1 + 1e-6));
+      expect(zoomedIn.at(-1), `${label}: zoom where wheeling in stops`).toBeCloseTo(max, ZOOM_DIGITS);
+    });
+  }
+
+  test('a zoom set past the maximum wheels back out a step at a time but no further in', async ({ page }) => {
+    const { max } = await limits(page);
+    const zoom = max * 2;
+    await page.evaluate((zoom) => {
+      const area = document.getElementById('canvas');
+      window.canvas.viewbox(0, 0, area.clientWidth / zoom, area.clientHeight / zoom);
+    }, zoom);
+
+    const [afterIn] = await wheel(page, -100, 1);
+    expect(afterIn).toBeCloseTo(zoom, ZOOM_DIGITS);
+
+    const { speed } = await page.evaluate(() => window.CONFIG.zoom);
+    const [afterOut] = await wheel(page, 100, 1);
+    expect(afterOut).toBeCloseTo(zoom * (1 - speed), ZOOM_DIGITS);
+  });
+});
