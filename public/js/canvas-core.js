@@ -42,6 +42,13 @@ function initializeCanvas() {
     const vb = CONFIG.canvas.initialViewBox;
     canvas.viewbox(vb.x, vb.y, vb.width, vb.height);
 
+    // HTML overlays drawn over the SVG (note indicators, rulers, guides) follow
+    // the view through this event. Observing the attribute catches every
+    // viewbox() caller, animated transitions included.
+    new MutationObserver(() => {
+        window.dispatchEvent(new CustomEvent('viewBoxChanged'));
+    }).observe(canvas.node, { attributes: true, attributeFilter: ['viewBox'] });
+
     // Expose canvas globally for tool manager
     window.canvas = canvas;
 

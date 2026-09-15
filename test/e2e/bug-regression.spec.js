@@ -135,3 +135,150 @@ test.describe('clipboard paste (visionboard-185)', () => {
     expect(after.selectedId).not.toBe(before.originalId);
   });
 });
+
+test.describe('view changes move HTML overlays (visionboard-ssy)', () => {
+  const viewBox = (page) => page.evaluate(() => window.canvas.node.getAttribute('viewBox'));
+
+  async function waitForViewBoxChange(page, from) {
+    await page.waitForFunction((vb) => window.canvas.node.getAttribute('viewBox') !== vb, from);
+  }
+
+  async function canvasCenter(page) {
+    const box = await page.locator('#canvas').boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  }
+
+  test('a note indicator stays on its element top-right corner through every view change', async ({ page }) => {
+    const id = await page.evaluate(() => {
+      window.canvasCore.scheduleAutoSave = () => {};
+      const img = window.currentCanvas.elements.find(e => e.type === 'image');
+      const el = window.SVG.adopt(document.getElementById(img.id));
+      const data = el.data('elementData');
+      data.note = 'tracks its element';
+      el.data('elementData', data);
+      window.elementNotes.updateIndicator(el);
+
+      // Indicator position relative to the element's top-right corner.
+      window.__noteOffset = (elementId) => {
+        const el = document.getElementById(elementId).getBoundingClientRect();
+        const ind = document.getElementById(`note-indicator-${elementId}`).getBoundingClientRect();
+        return { dx: ind.right - el.right, dy: ind.top - el.top };
+      };
+      return img.id;
+    });
+
+    const base = await page.evaluate((id) => window.__noteOffset(id), id);
+    const drift = async () => page.evaluate(({ id, base }) => {
+      const o = window.__noteOffset(id);
+      return Math.max(Math.abs(o.dx - base.dx), Math.abs(o.dy - base.dy));
+    }, { id, base });
+
+    // Wheel zoom
+    const center = await canvasCenter(page);
+    let vb = await viewBox(page);
+    await page.mouse.move(center.x, center.y);
+    for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100);
+    await waitForViewBoxChange(page, vb);
+    expect(await drift()).toBeLessThan(1);
+
+    // Hand-tool drag on empty canvas
+    const empty = await page.evaluate(() => {
+      const rect = document.getElementById('canvas').getBoundingClientRect();
+      for (let fy = 0.95; fy > 0.05; fy -= 0.05) {
+        for (let fx = 0.95; fx > 0.05; fx -= 0.05) {
+          const x = rect.left + rect.width * fx;
+          const y = rect.top + rect.height * fy;
+          if (document.elementFromPoint(x, y) === window.canvas.node) return { x, y };
+        }
+      }
+      return null;
+    });
+    expect(empty).not.toBeNull();
+    vb = await viewBox(page);
+    await page.mouse.move(empty.x, empty.y);
+    await page.mouse.down();
+    await page.mouse.move(empty.x - 120, empty.y - 80, { steps: 5 });
+    await page.mouse.up();
+    await waitForViewBoxChange(page, vb);
+    expect(await drift()).toBeLessThan(1);
+
+    // The zoom controls animate the viewBox; sample every frame of the transition.
+    const animated = async (action) => page.evaluate(({ id, base, action }) => new Promise((resolve) => {
+      if (action === 'zoomToSelection') {
+        window.selectionAPI.clearSelection();
+        window.selectionAPI.selectElement(window.SVG.adopt(document.getElementById(id)), window.canvas);
+      }
+      const start = window.canvas.node.getAttribute('viewBox');
+      let last = start;
+      let stableFrames = 0;
+      let frames = 0;
+      let maxDrift = 0;
+      window.zoomControls[action]();
+      function sample() {
+        const current = window.canvas.node.getAttribute('viewBox');
+        const o = window.__noteOffset(id);
+        maxDrift = Math.max(maxDrift, Math.abs(o.dx - base.dx), Math.abs(o.dy - base.dy));
+        stableFrames = current === last ? stableFrames + 1 : 0;
+        last = current;
+        frames++;
+        if ((current !== start && stableFrames >= 3) || frames > 180) {
+          resolve({ changed: current !== start, maxDrift });
+        } else {
+          requestAnimationFrame(sample);
+        }
+      }
+      requestAnimationFrame(sample);
+    }), { id, base, action });
+
+    for (const action of ['zoomToFitAll', 'zoomToSelection', 'zoomTo100']) {
+      const result = await animated(action);
+      expect(result.changed, `${action} changes the viewBox`).toBe(true);
+      expect(result.maxDrift, `${action} drift`).toBeLessThan(1);
+    }
+
+    // Window resize rescales the board without touching the viewBox attribute.
+    await page.setViewportSize({ width: 1000, height: 640 });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect(await drift()).toBeLessThan(1);
+  });
+
+  test('rulers and guides redraw when the view changes', async ({ page }) => {
+    await page.evaluate(() => {
+      window.canvasCore.scheduleAutoSave = () => {};
+      window.currentCanvas.guides = [{ axis: 'x', position: 200 }, { axis: 'y', position: 600 }];
+      window.rulerGuides.show();
+    });
+
+    // Compares the rulers and guides with what showing the rulers draws from
+    // scratch, so the test holds whatever mapping the guides use.
+    const snapshot = () => page.evaluate(() => {
+      const hash = (s) => {
+        let h = 2166136261;
+        for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+        return h >>> 0;
+      };
+      return {
+        horizontal: hash(document.getElementById('ruler-horizontal').toDataURL()),
+        vertical: hash(document.getElementById('ruler-vertical').toDataURL()),
+        guides: Array.from(document.querySelectorAll('.guide')).map(g => `${g.style.top}|${g.style.left}`),
+      };
+    });
+
+    const before = await snapshot();
+    expect(before.guides).toHaveLength(2);
+
+    const center = await canvasCenter(page);
+    const vb = await viewBox(page);
+    await page.mouse.move(center.x, center.y);
+    for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100);
+    await waitForViewBoxChange(page, vb);
+    const afterZoom = await snapshot();
+
+    await page.evaluate(() => { window.rulerGuides.hide(); window.rulerGuides.show(); });
+    const redrawn = await snapshot();
+
+    expect(redrawn.horizontal).not.toBe(before.horizontal);
+    expect(redrawn.guides).not.toEqual(before.guides);
+    expect(afterZoom).toEqual(redrawn);
+  });
+});

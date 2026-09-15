@@ -206,7 +206,7 @@ function updateNoteIndicator(svgElement) {
     indicator.title = 'This element has a note. Click to view/edit.';
 
     // Position indicator
-    positionNoteIndicator(svgElement, indicator);
+    positionNoteIndicator(svgElement.node, indicator);
 
     // Add click handler
     indicator.addEventListener('click', (e) => {
@@ -223,17 +223,16 @@ function updateNoteIndicator(svgElement) {
 
 /**
  * Position the note indicator relative to an element
- * @param {Object} svgElement - SVG.js element
+ * @param {Element} elementNode - The element's SVG DOM node
  * @param {HTMLElement} indicator - The indicator DOM element
  */
-function positionNoteIndicator(svgElement, indicator) {
-    if (!svgElement || !indicator) return;
+function positionNoteIndicator(elementNode, indicator) {
+    if (!elementNode || !indicator) return;
 
     const canvas = window.canvasCore?.getCanvas?.();
     if (!canvas || !canvas.node) return;
 
     // Get element bounding box in screen coordinates
-    const elementNode = svgElement.node;
     const bbox = elementNode.getBoundingClientRect();
     const containerRect = document.querySelector('.canvas-container').getBoundingClientRect();
 
@@ -246,17 +245,16 @@ function positionNoteIndicator(svgElement, indicator) {
 }
 
 /**
- * Update all note indicators (call after zoom/pan)
+ * Move every note indicator to its element's current screen position.
+ * Runs on every frame of a pan or zoom, so it repositions rather than rebuilds.
  */
 function updateAllNoteIndicators() {
-    const canvas = window.canvasCore?.getCanvas?.();
-    if (!canvas) return;
-
-    canvas.children().forEach(child => {
-        if (child.node && child.node.classList.contains('canvas-element')) {
-            if (hasNote(child)) {
-                updateNoteIndicator(child);
-            }
+    document.querySelectorAll('.note-indicator').forEach(indicator => {
+        const elementNode = document.getElementById(indicator.id.replace(/^note-indicator-/, ''));
+        if (elementNode) {
+            positionNoteIndicator(elementNode, indicator);
+        } else {
+            indicator.remove();
         }
     });
 }
