@@ -454,6 +454,8 @@ function showAutosaveNotification(message, type = 'saved') {
     // Set message and type
     notification.textContent = message;
     notification.className = 'autosave-notification';
+    // showNotification colours this element inline, which outranks the .saving class.
+    notification.style.background = '';
 
     if (type === 'saving') {
         notification.classList.add('saving');

@@ -758,3 +758,34 @@ test.describe('wheel zoom limits apply to the zoom on screen (visionboard-3qv)',
     expect(afterOut).toBeCloseTo(zoom * (1 - speed), ZOOM_DIGITS);
   });
 });
+
+test.describe('autosave Saving... toast colour (visionboard-2jo)', () => {
+  // The .saving class colour, from .autosave-notification.saving in main.css.
+  const SAVING_ORANGE = 'rgb(255, 152, 0)';
+
+  const earlierToasts = [
+    ['a Saved toast', 'saved'],
+    ['a default toast', 'default'],
+    ['a zoom toast', 'zoom'],
+  ];
+
+  for (const [label, earlier] of earlierToasts) {
+    test(`Saving... is orange after ${label}`, async ({ page }) => {
+      // The toast animates every property, so a colour read mid-transition is
+      // neither the old colour nor the new one.
+      await page.addStyleTag({ content: '.autosave-notification { transition: none !important; }' });
+
+      const background = await page.evaluate((earlier) => {
+        window.canvasCore.scheduleAutoSave = () => {};
+        const toast = document.getElementById('autosave-notification');
+        if (earlier === 'saved') window.showAutosaveNotification('Saved', 'saved');
+        if (earlier === 'default') window.showNotification('Aligned left');
+        if (earlier === 'zoom') window.showNotification('Zoom to fit', { color: 'purple' });
+        window.showAutosaveNotification('Saving...', 'saving');
+        return getComputedStyle(toast).backgroundColor;
+      }, earlier);
+
+      expect(background).toBe(SAVING_ORANGE);
+    });
+  }
+});
