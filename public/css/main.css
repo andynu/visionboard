@@ -973,6 +973,8 @@ body {
 
     .toolbar {
         justify-content: center;
+        flex-wrap: wrap;
+        max-width: 100%;
         padding: 6px 8px;
         gap: 2px;
     }
