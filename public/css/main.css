@@ -166,6 +166,14 @@ body {
     font-size: 1.1em;
 }
 
+.breadcrumb-child-count {
+    color: #666;
+    font-size: 0.8em;
+    padding: 0.25rem 0.5rem;
+    white-space: nowrap;
+    cursor: default;
+}
+
 .toolbar {
     display: flex;
     align-items: center;
@@ -1283,8 +1291,17 @@ body {
         color: #8e8e93;
     }
 
+    .breadcrumb-item:not(.active):hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+    }
+
     .breadcrumb-separator {
         color: #48484a;
+    }
+
+    .breadcrumb-child-count {
+        color: #98989d;
     }
 
     .sidebar-toggle {

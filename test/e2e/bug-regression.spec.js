@@ -1268,3 +1268,127 @@ test.describe('folder color and rectangle style apply from the canvas context me
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('breadcrumb child count reads as text and crumb hover follows the colour scheme (visionboard-cp7)', () => {
+  // Child Canvas has one child, so its breadcrumb carries a child count.
+  // Writes are answered in the browser.
+  const CHILD = '7da80994-8fbf-4ea5-a7ff-d893a6981e48';
+  const LEAF = 'a3816d10-1e58-4887-bf18-235f71195c81';
+  const tree = {
+    rootCanvases: ['main'],
+    canvases: {
+      main: { name: 'Main Canvas', children: [CHILD], parent: null },
+      [CHILD]: { name: 'Child Canvas', children: [LEAF], parent: 'main' },
+      [LEAF]: { name: 'Fixed Folder', children: [], parent: CHILD },
+    },
+  };
+
+  const crumb = (page, name) => page.locator('#breadcrumb .breadcrumb-item', { hasText: name });
+  const childCount = (page) => page.locator('#breadcrumb > *').filter({ hasText: /^\d+ child(ren)?$/ });
+
+  const look = (locator) => locator.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return {
+      background: style.backgroundColor,
+      color: style.color,
+      transform: style.transform,
+      underline: getComputedStyle(node, '::after').content,
+    };
+  });
+
+  // Text and background colours as they reach the screen: the text blended by
+  // the element's opacity, the background composited through its translucent
+  // ancestors down to the first opaque one.
+  const onScreen = (locator) => locator.evaluate((node) => {
+    const rgba = (value) => {
+      const [r, g, b, a = 1] = value.match(/[\d.]+/g).map(Number);
+      return [r, g, b, a];
+    };
+    const over = (top, [r, g, b], alpha = top[3]) =>
+      [0, 1, 2].map((i) => top[i] * alpha + [r, g, b][i] * (1 - alpha));
+
+    const layers = [];
+    for (let el = node; el; el = el.parentElement) {
+      const layer = rgba(getComputedStyle(el).backgroundColor);
+      if (layer[3] > 0) layers.push(layer);
+      if (layer[3] === 1) break;
+    }
+    const background = layers.reverse().reduce((below, layer) => over(layer, below), [255, 255, 255]);
+    const text = rgba(getComputedStyle(node).color);
+    const color = over(text, background, text[3] * Number(getComputedStyle(node).opacity));
+    const css = (channels) => `rgb(${channels.map((c) => c.toFixed(1)).join(', ')})`;
+    return { color: css(color), background: css(background) };
+  });
+
+  // WCAG 2 contrast ratio between two rgb() colours.
+  const contrast = (first, second) => {
+    const luminance = (rgb) => {
+      const [r, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map((value) => {
+        const channel = Number(value) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+    return (light + 0.05) / (dark + 0.05);
+  };
+
+  async function open(page, colorScheme) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto(`/?canvas=${CHILD}`);
+    await expect(page.locator('#breadcrumb .breadcrumb-item.active')).toContainText('Child Canvas');
+    // Crumbs animate every property, so a colour read mid-transition is neither state.
+    await page.addStyleTag({ content: '#breadcrumb * { transition: none !important; }' });
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/**', (route) => {
+      const request = route.request();
+      if (request.method() !== 'GET') return route.fulfill({ json: {} });
+      if (new URL(request.url()).pathname === '/api/tree') return route.fulfill({ json: tree });
+      return route.fallback();
+    });
+  });
+
+  test('the child count is plain text that a hover leaves unchanged', async ({ page }) => {
+    await open(page, 'light');
+
+    const count = childCount(page);
+    await expect(count).toHaveText('1 child');
+    await expect(count).not.toHaveClass(/\bbreadcrumb-item\b/);
+    await expect(page.locator('#breadcrumb .breadcrumb-separator')).toHaveCount(1);
+    expect(await count.evaluate((node) => getComputedStyle(node).cursor)).not.toBe('pointer');
+    expect(await count.getAttribute('title')).toBeNull();
+
+    const before = await look(count);
+    await count.hover();
+    expect(await look(count)).toEqual(before);
+  });
+
+  const chips = [
+    ['dark', { background: 'rgba(255, 255, 255, 0.08)', color: 'rgb(255, 255, 255)' }],
+    ['light', { background: 'rgb(227, 242, 253)', color: 'rgb(0, 86, 204)' }],
+  ];
+
+  for (const [colorScheme, chip] of chips) {
+    test(`hovering a parent crumb in ${colorScheme} mode shows the ${colorScheme} chip`, async ({ page }) => {
+      await open(page, colorScheme);
+
+      await crumb(page, 'Main Canvas').hover();
+      expect(await look(crumb(page, 'Main Canvas'))).toMatchObject(chip);
+    });
+  }
+
+  for (const colorScheme of ['dark', 'light']) {
+    test(`the child count and a hovered crumb keep AA contrast in ${colorScheme} mode`, async ({ page }) => {
+      await open(page, colorScheme);
+
+      const count = await onScreen(childCount(page));
+      expect(contrast(count.color, count.background), 'child count').toBeGreaterThanOrEqual(4.5);
+
+      await crumb(page, 'Main Canvas').hover();
+      const hovered = await onScreen(crumb(page, 'Main Canvas'));
+      expect(contrast(hovered.color, hovered.background), 'hovered crumb').toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});

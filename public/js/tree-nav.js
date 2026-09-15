@@ -398,20 +398,13 @@ function updateBreadcrumb() {
         breadcrumb.appendChild(item);
     });
     
-    // Add quick actions for current canvas if it has children
+    // The child count is information, not a place in the path.
     const currentCanvasInfo = treeData.canvases[currentCanvasId];
     if (currentCanvasInfo && currentCanvasInfo.children.length > 0) {
-        const separator = document.createElement('span');
-        separator.className = 'breadcrumb-separator';
-        breadcrumb.appendChild(separator);
-        
-        const childrenIndicator = document.createElement('span');
-        childrenIndicator.className = 'breadcrumb-item';
-        childrenIndicator.style.opacity = '0.6';
-        childrenIndicator.style.fontSize = '0.8em';
-        childrenIndicator.textContent = `${currentCanvasInfo.children.length} child${currentCanvasInfo.children.length !== 1 ? 'ren' : ''}`;
-        childrenIndicator.title = 'This canvas has child canvases';
-        breadcrumb.appendChild(childrenIndicator);
+        const childCount = document.createElement('span');
+        childCount.className = 'breadcrumb-child-count';
+        childCount.textContent = `${currentCanvasInfo.children.length} child${currentCanvasInfo.children.length !== 1 ? 'ren' : ''}`;
+        breadcrumb.appendChild(childCount);
     }
 }
 
