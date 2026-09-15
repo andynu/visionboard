@@ -214,17 +214,15 @@ test.describe('folders name through the in-app dialog (visionboard-87j)', () => 
     await page.evaluate(() => {
       window.renamedWith = null;
       window.renameCanvas = async (id, name) => { window.renamedWith = { id, name }; };
+      // Capture the save in the page so it never reaches server storage.
+      window.savedCanvas = null;
+      window.canvasAPI.update = async (id, data) => { window.savedCanvas = JSON.parse(JSON.stringify({ id, data })); };
     });
     const nativeDialogs = [];
     page.on('dialog', async (native) => {
       nativeDialogs.push(native.type());
       await native.dismiss();
     });
-    const saved = page.waitForRequest((request) =>
-      request.method() === 'PUT' &&
-      new URL(request.url()).pathname === '/api/canvas/main' &&
-      request.postDataJSON().elements.some((e) => e.id === FOLDER && e.name === 'Moodboards')
-    );
 
     await page.locator(`[id="${FOLDER}"]`).click({ button: 'right' });
     await page.locator('#context-menu .context-menu-item', { hasText: 'Rename' }).click();
@@ -236,7 +234,10 @@ test.describe('folders name through the in-app dialog (visionboard-87j)', () => 
     await expect(page.locator(`[id="${FOLDER}"] text`)).toHaveText('Moodboards');
     await expect.poll(() => page.evaluate(() => window.renamedWith)).toEqual({ id: TARGET, name: 'Moodboards' });
     expect(await page.evaluate((id) => window.currentCanvas.elements.find((e) => e.id === id).name, FOLDER)).toBe('Moodboards');
-    await saved;
+    await expect.poll(() => page.evaluate((id) => {
+      const saved = window.savedCanvas;
+      return saved && { id: saved.id, name: saved.data.elements.find((e) => e.id === id).name };
+    }, FOLDER)).toEqual({ id: 'main', name: 'Moodboards' });
     expect(nativeDialogs).toEqual([]);
   });
 });
