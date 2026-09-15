@@ -710,6 +710,25 @@ test.describe('Drawing tools', () => {
         expect(toolWarnings).toEqual([]);
     });
 
+    test('chords with a modifier key run their own action without changing the tool', async ({ page }) => {
+        expect(await activeToolName(page)).toBe('hand');
+
+        await page.keyboard.press('Control+r');
+        await expect(page.locator('#ruler-btn')).toHaveClass(/active/);
+        expect(await activeToolName(page)).toBe('hand');
+
+        await page.keyboard.press('r');
+        expect(await activeToolName(page)).toBe('rectangle');
+
+        await page.keyboard.press('Shift+L');
+        await expect(page.locator('#layers-panel')).toHaveClass(/open/);
+        expect(await activeToolName(page)).toBe('rectangle');
+
+        await page.keyboard.press('Control+Shift+H');
+        await page.keyboard.press('Alt+h');
+        expect(await activeToolName(page)).toBe('rectangle');
+    });
+
     test('help overlay lists exactly the toolbar tool shortcuts', async ({ page }) => {
         const titles = await toolButtons(page).evaluateAll(
             buttons => buttons.map(b => b.getAttribute('title')));

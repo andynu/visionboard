@@ -424,7 +424,11 @@ class ToolManager {
             if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') {
                 return;
             }
-            
+            // Chords such as Ctrl+R (rulers) and Shift+L (layers) belong to other handlers
+            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+                return;
+            }
+
             switch (event.key.toLowerCase()) {
                 case 'h':
                     this.setActiveTool('hand');
