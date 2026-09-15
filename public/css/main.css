@@ -44,10 +44,6 @@ body {
     pointer-events: none;
 }
 
-.autosave-notification.saving {
-    background: #FF9800;
-}
-
 .autosave-notification.show {
     opacity: 1;
     transform: translateY(0);

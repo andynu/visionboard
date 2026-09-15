@@ -760,7 +760,7 @@ test.describe('wheel zoom limits apply to the zoom on screen (visionboard-3qv)',
 });
 
 test.describe('autosave Saving... toast colour (visionboard-2jo)', () => {
-  // The .saving class colour, from .autosave-notification.saving in main.css.
+  // The Saving... colour scheduleAutoSave passes in canvas-core.js.
   const SAVING_ORANGE = 'rgb(255, 152, 0)';
 
   const earlierToasts = [
@@ -775,13 +775,13 @@ test.describe('autosave Saving... toast colour (visionboard-2jo)', () => {
       // neither the old colour nor the new one.
       await page.addStyleTag({ content: '.autosave-notification { transition: none !important; }' });
 
-      const background = await page.evaluate((earlier) => {
-        window.canvasCore.scheduleAutoSave = () => {};
+      const background = await page.evaluate(async (earlier) => {
+        window.canvasAPI.update = async () => {};
         const toast = document.getElementById('autosave-notification');
-        if (earlier === 'saved') window.showAutosaveNotification('Saved', 'saved');
+        if (earlier === 'saved') await window.canvasCore.saveCanvas();
         if (earlier === 'default') window.showNotification('Aligned left');
         if (earlier === 'zoom') window.showNotification('Zoom to fit', { color: 'purple' });
-        window.showAutosaveNotification('Saving...', 'saving');
+        window.canvasCore.scheduleAutoSave();
         return getComputedStyle(toast).backgroundColor;
       }, earlier);
 
@@ -790,16 +790,47 @@ test.describe('autosave Saving... toast colour (visionboard-2jo)', () => {
   }
 });
 
+test.describe('one hide timer for every toast (visionboard-enc)', () => {
+  const toastState = (page) => page.locator('#autosave-notification').evaluate(
+    (node) => ({ text: node.textContent, shown: node.classList.contains('show') })
+  );
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+    await page.evaluate(() => { window.canvasAPI.update = async () => {}; });
+  });
+
+  test('Saving... stays up past the timeout of the action toast it replaced', async ({ page }) => {
+    await page.evaluate(() => window.showNotification('Aligned left', { timeout: 1000 }));
+    await page.clock.runFor(500);
+    await page.evaluate(() => window.canvasCore.scheduleAutoSave());
+    // Past the action toast's timeout, short of the autosave debounce.
+    await page.clock.runFor(1000);
+
+    expect(await toastState(page)).toEqual({ text: 'Saving...', shown: true });
+  });
+
+  test('an action toast stays up past the timeout of the Saved toast it replaced', async ({ page }) => {
+    await page.evaluate(() => window.canvasCore.saveCanvas());
+    await page.clock.runFor(500);
+    await page.evaluate(() => window.showNotification('Zoom to fit', { timeout: 3000 }));
+    // Past the Saved toast's timeout.
+    await page.clock.runFor(1500);
+
+    expect(await toastState(page)).toEqual({ text: 'Zoom to fit', shown: true });
+  });
+});
+
 test.describe('toasts stay clear of the open Layers panel (visionboard-fmn)', () => {
   const box = (page, selector) => page.locator(selector).evaluate((node) => {
     const { left, top, right, bottom } = node.getBoundingClientRect();
     return { left, top, right, bottom };
   });
 
-  const showToast = (page, kind) => page.evaluate((kind) => {
-    window.canvasCore.scheduleAutoSave = () => {};
+  const showToast = (page, kind) => page.evaluate(async (kind) => {
+    window.canvasAPI.update = async () => {};
     if (kind === 'action') window.showNotification('Layer hidden');
-    if (kind === 'saved') window.showAutosaveNotification('Saved', 'saved');
+    if (kind === 'saved') await window.canvasCore.saveCanvas();
   }, kind);
 
   const toasts = [

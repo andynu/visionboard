@@ -420,10 +420,10 @@ async function saveCanvas() {
 
     try {
         await window.canvasAPI.update(currentCanvas.id, currentCanvas);
-        showAutosaveNotification('Saved', 'saved');
+        showNotification('Saved', { color: '#4CAF50', timeout: CONFIG.autosave.savedNotificationDelay });
     } catch (error) {
         console.error('Error saving canvas:', error);
-        showAutosaveNotification('Save failed', 'error');
+        showNotification('Save failed', { color: '#f44336', timeout: CONFIG.autosave.savedNotificationDelay });
     }
 }
 
@@ -434,47 +434,12 @@ function scheduleAutoSave() {
     }
 
     // Show saving notification
-    showAutosaveNotification('Saving...', 'saving');
+    showNotification('Saving...', { color: '#FF9800', timeout: CONFIG.autosave.savingNotificationDelay });
 
     // Schedule save after debounce delay
     autoSaveTimeout = setTimeout(() => {
         saveCanvas();
     }, CONFIG.autosave.debounceDelay);
-}
-
-function showAutosaveNotification(message, type = 'saved') {
-    const notification = document.getElementById('autosave-notification');
-    if (!notification) return;
-
-    // Clear any existing timeout
-    if (notification.hideTimeout) {
-        clearTimeout(notification.hideTimeout);
-    }
-
-    // Set message and type
-    notification.textContent = message;
-    notification.className = 'autosave-notification';
-    // showNotification colours this element inline, which outranks the .saving class.
-    notification.style.background = '';
-
-    if (type === 'saving') {
-        notification.classList.add('saving');
-    } else if (type === 'error') {
-        notification.style.background = '#f44336';
-    } else {
-        notification.style.background = '#4CAF50';
-    }
-
-    // Show notification
-    notification.classList.add('show');
-
-    // Hide after delay
-    const hideDelay = type === 'saving'
-        ? CONFIG.autosave.savingNotificationDelay
-        : CONFIG.autosave.savedNotificationDelay;
-    notification.hideTimeout = setTimeout(() => {
-        notification.classList.remove('show');
-    }, hideDelay);
 }
 
 // Canvas panning functionality
