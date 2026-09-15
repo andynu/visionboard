@@ -78,7 +78,7 @@ test.describe('phone portrait layout', () => {
           hit: !!hit && node.contains(hit),
         };
       }));
-    expect(controls.length).toBeGreaterThan(20);
+    expect(controls.length).toBeGreaterThan(15);
     for (const control of controls) {
       expect(onScreen(control), `${control.id} is on screen`).toBe(true);
       // Disabled buttons ignore pointer events, so the hit test lands on the toolbar.
@@ -102,6 +102,13 @@ test.describe('phone portrait layout', () => {
     await expect(menu).toHaveClass(/\bvisible\b/);
     await expect(menu.getByText('Crop', { exact: true })).toHaveCount(1);
     expect(onScreen(await settledBox(page, '#context-menu'))).toBe(true);
+  });
+
+  test('the File menu opens on screen', async ({ page }) => {
+    await page.locator('#file-menu-btn').click();
+
+    await expect(page.locator('#file-menu')).toHaveClass(/\bvisible\b/);
+    expect(onScreen(await settledBox(page, '#file-menu'))).toBe(true);
   });
 
   test('the element tooltip at the screen corner stays on screen', async ({ page }) => {

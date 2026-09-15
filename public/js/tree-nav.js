@@ -34,9 +34,10 @@ function setupSidebarToggle() {
 }
 
 function setupTreeEventListeners() {
-    // New canvas button (toolbar)
-    document.getElementById('new-canvas-btn').addEventListener('click', (event) => {
-        showNewCanvasDialog(null, event.currentTarget);
+    // New canvas (File menu). The menu has given focus back to its button by the time
+    // this runs, so the dialog returns focus there rather than to the hidden item.
+    document.getElementById('new-canvas-btn').addEventListener('click', () => {
+        showNewCanvasDialog(null);
     });
 
     // New canvas button (sidebar)

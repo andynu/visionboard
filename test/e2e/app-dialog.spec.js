@@ -31,7 +31,7 @@ const deleteConfirm = {
 
 test.describe('in-app dialog (visionboard-87j)', () => {
   test('a prompt opens with its text focused and selected, and Enter answers the trimmed text', async ({ page }) => {
-    await page.locator('#new-canvas-btn').focus();
+    await page.locator('#new-folder-btn').focus();
     await ask(page, 'prompt', namePrompt);
 
     await expect(dialog(page).getByRole('dialog')).toBeVisible();
@@ -45,11 +45,11 @@ test.describe('in-app dialog (visionboard-87j)', () => {
 
     await expect(dialog(page)).toHaveCount(0);
     await expect.poll(() => answer(page)).toBe('Moodboard');
-    await expect(page.locator('#new-canvas-btn')).toBeFocused();
+    await expect(page.locator('#new-folder-btn')).toBeFocused();
   });
 
   test('Escape cancels a prompt and returns focus to the control that opened it', async ({ page }) => {
-    await page.locator('#new-canvas-btn').focus();
+    await page.locator('#new-folder-btn').focus();
     await ask(page, 'prompt', namePrompt);
     await expect(dialog(page).getByRole('textbox', { name: 'Name' })).toBeFocused();
 
@@ -57,7 +57,7 @@ test.describe('in-app dialog (visionboard-87j)', () => {
 
     await expect(dialog(page)).toHaveCount(0);
     await expect.poll(() => answer(page)).toBeNull();
-    await expect(page.locator('#new-canvas-btn')).toBeFocused();
+    await expect(page.locator('#new-folder-btn')).toBeFocused();
   });
 
   test('Enter and Create do nothing while the name is blank', async ({ page }) => {
@@ -134,8 +134,8 @@ test.describe('in-app dialog (visionboard-87j)', () => {
   });
 });
 
-test.describe('toolbar New canvas names through the in-app dialog (visionboard-87j)', () => {
-  test('Enter creates the canvas with the typed name and focus returns to the button', async ({ page }) => {
+test.describe('File menu New Canvas names through the in-app dialog (visionboard-87j)', () => {
+  test('Enter creates the canvas with the typed name and focus returns to the File button', async ({ page }) => {
     await page.evaluate(() => {
       window.createdWith = null;
       window.canvasAPI.create = (name, parentId) => {
@@ -144,7 +144,8 @@ test.describe('toolbar New canvas names through the in-app dialog (visionboard-8
       };
     });
 
-    await page.locator('#new-canvas-btn').click();
+    await page.locator('#file-menu-btn').click();
+    await page.getByRole('menuitem', { name: 'New Canvas...' }).click();
     await expect(dialog(page).getByRole('heading', { name: 'New canvas' })).toBeVisible();
     const input = dialog(page).getByRole('textbox', { name: 'Name' });
     await expect(input).toBeFocused();
@@ -153,7 +154,7 @@ test.describe('toolbar New canvas names through the in-app dialog (visionboard-8
     await page.keyboard.press('Enter');
 
     await expect.poll(() => page.evaluate(() => window.createdWith)).toEqual({ name: 'Moodboard', parentId: null });
-    await expect(page.locator('#new-canvas-btn')).toBeFocused();
+    await expect(page.locator('#file-menu-btn')).toBeFocused();
   });
 });
 

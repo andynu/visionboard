@@ -1495,6 +1495,51 @@ body {
     }
 }
 
+/* File menu. The button has a text label, so it sizes to it like the save status. */
+.toolbar .file-menu-button {
+    width: auto;
+    gap: 0.4em;
+    padding: 0 calc(var(--toolbar-padding) * 2);
+    font-size: calc(var(--toolbar-btn-font) * 0.85);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.toolbar .file-menu-button i {
+    font-size: 0.8em;
+}
+
+.toolbar .file-menu-button[aria-expanded="true"] {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+/* Visibility switches at once on opening rather than at the end of the fade, so the
+   first item can take focus as the menu opens. */
+.file-menu.visible {
+    transition-property: opacity, transform;
+}
+
+/* The File menu's items are buttons, so they take keyboard focus; this clears the
+   button defaults the context menu's div items never had. */
+button.context-menu-item {
+    width: 100%;
+    border: none;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+}
+
+button.context-menu-item:focus-visible {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-color-scheme: light) {
+    button.context-menu-item:focus-visible {
+        background: rgba(0, 0, 0, 0.05);
+    }
+}
+
 /* Accessibility */
 @media (prefers-reduced-motion: reduce) {
     .drop-zone,

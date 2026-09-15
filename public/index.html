@@ -24,9 +24,10 @@
             </div>
             <div class="toolbar">
                 <input type="file" id="file-input" accept="image/*" multiple style="display: none;">
+                <button id="file-menu-btn" class="file-menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="file-menu">File<i class="fas fa-chevron-down" aria-hidden="true"></i></button>
+                <div class="toolbar-separator"></div>
                 <button id="upload-btn" title="Add Images"><i class="far fa-images"></i></button>
                 <button id="new-folder-btn" title="New Folder"><i class="far fa-folder"></i></button>
-                <button id="new-canvas-btn" title="New Canvas"><i class="far fa-square-plus"></i></button>
                 <div class="toolbar-separator"></div>
 
                 <!-- Drawing Tools Section -->
@@ -61,10 +62,6 @@
                     <span class="save-status-failed"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>Save failed</span>
                 </button>
                 <div class="toolbar-separator"></div>
-                <button id="export-png-btn" title="Export PNG"><i class="far fa-image"></i></button>
-                <button id="export-json-btn" title="Export JSON"><i class="far fa-file-code"></i></button>
-                <button id="import-json-btn" title="Import JSON"><i class="fas fa-file-import"></i></button>
-                <div class="toolbar-separator"></div>
                 <button id="grid-btn" title="Toggle Grid (G)"><i class="fas fa-border-all"></i></button>
                 <button id="snap-btn" title="Toggle Snap (S)"><i class="fas fa-magnet"></i></button>
                 <button id="ruler-btn" title="Toggle Rulers (Ctrl+R)"><i class="fas fa-ruler-combined"></i></button>
@@ -73,6 +70,29 @@
                 <button id="help-btn" title="Keyboard Shortcuts (?)"><i class="far fa-keyboard"></i></button>
             </div>
         </header>
+
+        <div id="file-menu" class="context-menu file-menu" role="menu" aria-labelledby="file-menu-btn">
+            <div class="context-menu-items" role="none">
+                <button type="button" id="new-canvas-btn" class="context-menu-item" role="menuitem" tabindex="-1">
+                    <span class="context-menu-icon"><i class="far fa-square-plus" aria-hidden="true"></i></span>
+                    <span class="context-menu-label">New Canvas...</span>
+                </button>
+                <div class="context-menu-separator" role="separator"></div>
+                <button type="button" id="export-png-btn" class="context-menu-item" role="menuitem" tabindex="-1" aria-keyshortcuts="Control+Shift+E">
+                    <span class="context-menu-icon"><i class="far fa-image" aria-hidden="true"></i></span>
+                    <span class="context-menu-label">Export as Image...</span>
+                    <span class="context-menu-shortcut" aria-hidden="true">Ctrl+Shift+E</span>
+                </button>
+                <button type="button" id="export-json-btn" class="context-menu-item" role="menuitem" tabindex="-1">
+                    <span class="context-menu-icon"><i class="far fa-file-code" aria-hidden="true"></i></span>
+                    <span class="context-menu-label">Export JSON</span>
+                </button>
+                <button type="button" id="import-json-btn" class="context-menu-item" role="menuitem" tabindex="-1">
+                    <span class="context-menu-icon"><i class="fas fa-file-import" aria-hidden="true"></i></span>
+                    <span class="context-menu-label">Import JSON...</span>
+                </button>
+            </div>
+        </div>
         
         <div class="app-body">
             <aside class="sidebar" id="sidebar">
@@ -176,6 +196,7 @@
     <script src="js/element-notes.js"></script>
     <script src="js/element-lock.js"></script>
     <script src="js/context-menu.js"></script>
+    <script src="js/file-menu.js"></script>
     <script>
         // Initialize the application
         document.addEventListener('DOMContentLoaded', () => {
