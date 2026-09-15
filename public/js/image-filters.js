@@ -313,7 +313,7 @@ function applyPreset(element, presetId) {
 
     const preset = FILTER_PRESETS.find(p => p.id === presetId);
     if (!preset) {
-        showNotification('Preset not found');
+        showNotification('Preset not found', { type: 'error' });
         return;
     }
 

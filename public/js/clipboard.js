@@ -41,7 +41,7 @@ const clipboardManager = (function() {
     // Paste elements from clipboard
     function paste() {
         if (clipboard.length === 0) {
-            showNotification('Nothing to paste', {color: 'info'});
+            showNotification('Nothing to paste');
             return false;
         }
 

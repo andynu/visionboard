@@ -420,10 +420,10 @@ async function saveCanvas() {
 
     try {
         await window.canvasAPI.update(currentCanvas.id, currentCanvas);
-        showNotification('Saved', { color: '#4CAF50', timeout: CONFIG.autosave.savedNotificationDelay });
+        showNotification('Saved', { timeout: CONFIG.autosave.savedNotificationDelay });
     } catch (error) {
         console.error('Error saving canvas:', error);
-        showNotification('Save failed', { color: '#f44336', timeout: CONFIG.autosave.savedNotificationDelay });
+        showNotification('Save failed', { type: 'error', timeout: CONFIG.autosave.savedNotificationDelay });
     }
 }
 
@@ -434,7 +434,7 @@ function scheduleAutoSave() {
     }
 
     // Show saving notification
-    showNotification('Saving...', { color: '#FF9800', timeout: CONFIG.autosave.savingNotificationDelay });
+    showNotification('Saving...', { timeout: CONFIG.autosave.savingNotificationDelay });
 
     // Schedule save after debounce delay
     autoSaveTimeout = setTimeout(() => {

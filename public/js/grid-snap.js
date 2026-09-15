@@ -282,9 +282,9 @@ const gridSnap = (function() {
         return { x: snappedX, y: snappedY };
     }
 
-    // Note: uses shared showNotification from notification.js with accent color for grid/snap
+    // Note: uses shared showNotification from notification.js
     function showGridNotification(message) {
-        showNotification(message, {color: 'accent', timeout: 1000});
+        showNotification(message, {timeout: 1000});
     }
 
     function getCurrentSettings() {

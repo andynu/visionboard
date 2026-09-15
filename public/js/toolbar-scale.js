@@ -98,9 +98,9 @@ const toolbarScaleManager = (function() {
         });
     }
 
-    // Note: uses shared showNotification from notification.js with purple color for scale
+    // Note: uses shared showNotification from notification.js
     function showScaleNotification(message) {
-        showNotification(message, {color: 'purple', timeout: 1500});
+        showNotification(message, {timeout: 1500});
     }
 
     // Initialize when DOM is ready

@@ -24,14 +24,15 @@ body {
     overflow: hidden;
 }
 
-/* Autosave notification */
+/* Toast notification: neutral for confirmations, .error for failures */
 .autosave-notification {
     --toast-inset: 20px;
     position: absolute;
     top: var(--toast-inset);
     right: var(--toast-inset);
-    background: #4CAF50;
-    color: white;
+    background: #1c1c1e;
+    color: #e5e5e7;
+    border: 1px solid rgba(255, 255, 255, 0.1);
     padding: 8px 16px;
     border-radius: 4px;
     font-size: 14px;
@@ -42,6 +43,12 @@ body {
     transform: translateY(-10px);
     transition: all 0.3s ease;
     pointer-events: none;
+}
+
+/* Red text on the chrome background; white text on a #ff453a fill falls below AA. */
+.autosave-notification.error {
+    color: #ff453a;
+    border-color: #ff453a;
 }
 
 .autosave-notification.show {

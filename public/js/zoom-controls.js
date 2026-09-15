@@ -73,7 +73,7 @@ function zoomToFitAll() {
     if (!bounds) {
         // No elements - reset to initial view
         resetView();
-        showNotification('Canvas is empty', {color: 'purple'});
+        showNotification('Canvas is empty');
         return;
     }
 
@@ -107,7 +107,7 @@ function zoomToFitAll() {
     }
 
     animateViewBox(canvas, viewBox);
-    showNotification('Zoom to fit', {color: 'purple'});
+    showNotification('Zoom to fit');
 }
 
 /**
@@ -119,7 +119,7 @@ function zoomToSelection() {
 
     const bounds = getSelectionBounds();
     if (!bounds) {
-        showNotification('No selection', {color: 'purple'});
+        showNotification('No selection');
         return;
     }
 
@@ -150,7 +150,7 @@ function zoomToSelection() {
     }
 
     animateViewBox(canvas, viewBox);
-    showNotification('Zoom to selection', {color: 'purple'});
+    showNotification('Zoom to selection');
 }
 
 /**
@@ -177,7 +177,7 @@ function zoomTo100() {
     };
 
     animateViewBox(canvas, viewBox);
-    showNotification('Zoom 100%', {color: 'purple'});
+    showNotification('Zoom 100%');
 }
 
 /**
@@ -195,10 +195,10 @@ function resetView() {
         height: vb.height
     });
 
-    showNotification('View reset', {color: 'purple'});
+    showNotification('View reset');
 }
 
-// Note: showNotification is provided by notification.js (uses 'purple' color for zoom operations)
+// Note: showNotification is provided by notification.js
 
 /**
  * Attach keyboard shortcuts

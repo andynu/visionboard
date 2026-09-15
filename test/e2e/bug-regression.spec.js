@@ -759,35 +759,88 @@ test.describe('wheel zoom limits apply to the zoom on screen (visionboard-3qv)',
   });
 });
 
-test.describe('autosave Saving... toast colour (visionboard-2jo)', () => {
-  // The Saving... colour scheduleAutoSave passes in canvas-core.js.
-  const SAVING_ORANGE = 'rgb(255, 152, 0)';
+test.describe('toast styles come from the toast type (visionboard-7ng, visionboard-2jo)', () => {
+  // App chrome and danger colours, as .context-menu and .context-menu-item.danger use them.
+  const CHROME = 'rgb(28, 28, 30)';
+  const INFO = { background: CHROME, color: 'rgb(229, 229, 231)', border: 'rgba(255, 255, 255, 0.1)', inline: null };
+  const ERROR = { background: CHROME, color: 'rgb(255, 69, 58)', border: 'rgb(255, 69, 58)', inline: null };
 
-  const earlierToasts = [
-    ['a Saved toast', 'saved'],
-    ['a default toast', 'default'],
-    ['a zoom toast', 'zoom'],
+  const LABELS = {
+    action: 'an action toast',
+    error: 'an error toast',
+    saving: 'Saving...',
+    saved: 'Saved',
+    saveFailed: 'Save failed',
+  };
+
+  const show = (page, kind) => page.evaluate(async (kind) => {
+    if (kind === 'action') window.showNotification('Aligned left');
+    if (kind === 'error') window.showNotification('Upload failed', { type: 'error' });
+    if (kind === 'saving') window.canvasCore.scheduleAutoSave();
+    if (kind === 'saved') await window.canvasCore.saveCanvas();
+    if (kind === 'saveFailed') {
+      window.canvasAPI.update = async () => { throw new Error('offline'); };
+      await window.canvasCore.saveCanvas();
+      window.canvasAPI.update = async () => {};
+    }
+  }, kind);
+
+  const toastStyle = (page) => page.locator('#autosave-notification').evaluate((node) => {
+    const style = getComputedStyle(node);
+    return {
+      background: style.backgroundColor,
+      color: style.color,
+      border: style.borderTopColor,
+      inline: node.getAttribute('style'),
+    };
+  });
+
+  // WCAG 2 contrast ratio between two computed rgb() colours.
+  const contrast = (first, second) => {
+    const luminance = (rgb) => {
+      const [r, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map((value) => {
+        const channel = Number(value) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+    return (light + 0.05) / (dark + 0.05);
+  };
+
+  test.beforeEach(async ({ page }) => {
+    // The toast animates every property, so a colour read mid-transition is
+    // neither the old colour nor the new one.
+    await page.addStyleTag({ content: '.autosave-notification { transition: none !important; }' });
+    await page.evaluate(() => { window.canvasAPI.update = async () => {}; });
+  });
+
+  // The earlier toast has the other style, so anything it leaves behind shows.
+  const cases = [
+    ['action', 'neutral', INFO, 'saveFailed'],
+    ['saving', 'neutral', INFO, 'saveFailed'],
+    ['saved', 'neutral', INFO, 'error'],
+    ['error', 'red', ERROR, 'action'],
+    ['saveFailed', 'red', ERROR, 'saved'],
   ];
 
-  for (const [label, earlier] of earlierToasts) {
-    test(`Saving... is orange after ${label}`, async ({ page }) => {
-      // The toast animates every property, so a colour read mid-transition is
-      // neither the old colour nor the new one.
-      await page.addStyleTag({ content: '.autosave-notification { transition: none !important; }' });
+  for (const [kind, name, expected, earlier] of cases) {
+    test(`${LABELS[kind]} is ${name} after ${LABELS[earlier]}`, async ({ page }) => {
+      await show(page, earlier);
+      await show(page, kind);
 
-      const background = await page.evaluate(async (earlier) => {
-        window.canvasAPI.update = async () => {};
-        const toast = document.getElementById('autosave-notification');
-        if (earlier === 'saved') await window.canvasCore.saveCanvas();
-        if (earlier === 'default') window.showNotification('Aligned left');
-        if (earlier === 'zoom') window.showNotification('Zoom to fit', { color: 'purple' });
-        window.canvasCore.scheduleAutoSave();
-        return getComputedStyle(toast).backgroundColor;
-      }, earlier);
-
-      expect(background).toBe(SAVING_ORANGE);
+      expect(await toastStyle(page)).toEqual(expected);
     });
   }
+
+  test('both styles keep the message at AA contrast', async ({ page }) => {
+    for (const kind of ['action', 'error']) {
+      await show(page, kind);
+      const { background, color } = await toastStyle(page);
+
+      expect(contrast(color, background), LABELS[kind]).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });
 
 test.describe('one hide timer for every toast (visionboard-enc)', () => {
