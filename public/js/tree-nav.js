@@ -1,6 +1,7 @@
 let treeData = null;
 let currentCanvasId = 'main';
 let expandedNodes = new Set(['main']); // Track expanded nodes
+let navigation = Promise.resolve(); // The latest canvas switch, settled once the tree re-renders
 
 function initializeTreeNav() {
     setupSidebarToggle();
@@ -152,33 +153,10 @@ function renderTreeNode(canvasId, level) {
     label.className = 'tree-label';
     label.textContent = canvasInfo.name;
 
-    // Handle single vs double click on label
-    let clickTimeout = null;
-
-    label.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (clickTimeout) {
-            // Double-click detected, cancel single-click action
-            clearTimeout(clickTimeout);
-            clickTimeout = null;
-            return;
-        }
-        // Delay single-click action to detect potential double-click
-        clickTimeout = setTimeout(() => {
-            clickTimeout = null;
-            switchToCanvas(canvasId);
-        }, 250);
-    });
-
-    // Double-click to rename (except main canvas)
     if (canvasId !== 'main') {
         label.addEventListener('dblclick', (e) => {
             e.stopPropagation();
-            if (clickTimeout) {
-                clearTimeout(clickTimeout);
-                clickTimeout = null;
-            }
-            startRename(label, canvasId, canvasInfo.name);
+            renameCanvasRow(canvasId);
         });
         label.title = 'Double-click to rename';
     }
@@ -218,9 +196,12 @@ function renderTreeNode(canvasId, level) {
     itemDiv.appendChild(label);
     itemDiv.appendChild(actions);
     
-    // Add click handler for navigation
+    // The first click of a double-click navigates, so a click on the row that is
+    // already current must not reload it (which would also clear undo history).
     itemDiv.addEventListener('click', () => {
-        switchToCanvas(canvasId);
+        if (canvasId !== currentCanvasId) {
+            switchToCanvas(canvasId);
+        }
     });
     
     nodeDiv.appendChild(itemDiv);
@@ -263,7 +244,31 @@ async function switchToCanvas(canvasId) {
     return switchToCanvasInternal(canvasId, true);
 }
 
-async function switchToCanvasInternal(canvasId, pushHistory = true) {
+function switchToCanvasInternal(canvasId, pushHistory = true) {
+    navigation = showCanvas(canvasId, pushHistory);
+    return navigation;
+}
+
+// Waits out an in-flight switch first, since its re-render would replace the input.
+async function renameCanvasRow(canvasId) {
+    let pending;
+    do {
+        pending = navigation;
+        await pending;
+    } while (pending !== navigation);
+
+    const canvasInfo = treeData && treeData.canvases[canvasId];
+    if (!canvasInfo || canvasId === 'main') return;
+
+    const label = document.querySelector(
+        `#canvas-tree .tree-node[data-canvas-id="${CSS.escape(canvasId)}"] > .tree-item > .tree-label`
+    );
+    if (label) {
+        startRename(label, canvasId, canvasInfo.name);
+    }
+}
+
+async function showCanvas(canvasId, pushHistory) {
     try {
         currentCanvasId = canvasId;
         await window.canvasCore.loadCanvas(canvasId);

@@ -939,3 +939,80 @@ test.describe('every child canvas reads as a folder in the Navigator and breadcr
     await expect(page.locator('#breadcrumb .fa-file')).toHaveCount(0);
   });
 });
+
+test.describe('Canvas Navigator navigates on the first click and renames through F2 and a row menu (visionboard-0k9)', () => {
+  // Writes are answered in the browser so a rename or delete never reaches storage.
+  const CHILD = '7da80994-8fbf-4ea5-a7ff-d893a6981e48';
+  const tree = {
+    rootCanvases: ['main'],
+    canvases: {
+      main: { name: 'Main Canvas', children: [CHILD], parent: null },
+      [CHILD]: { name: 'Child Canvas', children: [], parent: 'main' },
+    },
+  };
+
+  const activeCrumb = (page) => page.locator('#breadcrumb .breadcrumb-item.active');
+  const row = (page, canvasId) =>
+    page.locator(`#canvas-tree .tree-node[data-canvas-id="${canvasId}"] > .tree-item`);
+
+  async function open(page, canvasId, name) {
+    await page.goto(`/?canvas=${canvasId}`);
+    await expect(activeCrumb(page)).toContainText(name);
+    await page.addStyleTag({ content: '.sidebar { transition: none !important; }' });
+  }
+
+  async function openSidebar(page) {
+    await page.locator('#sidebar-toggle').click();
+    await expect(page.locator('#sidebar')).toHaveClass(/\bopen\b/);
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/**', (route) => {
+      const request = route.request();
+      if (request.method() !== 'GET') return route.fulfill({ json: {} });
+      if (new URL(request.url()).pathname === '/api/tree') return route.fulfill({ json: tree });
+      return route.fallback();
+    });
+  });
+
+  test('a click on a row label switches the canvas before the click event returns', async ({ page }) => {
+    await open(page, 'main', 'Main Canvas');
+    await openSidebar(page);
+
+    const switched = await page.evaluate((id) => {
+      document.querySelector(`#canvas-tree .tree-node[data-canvas-id="${id}"] > .tree-item > .tree-label`).click();
+      return window.getCurrentCanvasId();
+    }, CHILD);
+
+    expect(switched).toBe(CHILD);
+    await expect(activeCrumb(page)).toContainText('Child Canvas');
+  });
+
+  test('a click on the current row does not reload its canvas', async ({ page }) => {
+    await open(page, CHILD, 'Child Canvas');
+    await openSidebar(page);
+    await page.evaluate(() => {
+      const load = window.canvasCore.loadCanvas;
+      window.loadCount = 0;
+      window.canvasCore.loadCanvas = (...args) => { window.loadCount++; return load(...args); };
+    });
+
+    await row(page, CHILD).locator('.tree-label').click();
+    // Longer than the double-click window the Navigator once waited before navigating.
+    await page.waitForTimeout(500);
+
+    expect(await page.evaluate(() => window.loadCount)).toBe(0);
+  });
+
+  test('double-clicking a row that is not current opens it and keeps its rename input', async ({ page }) => {
+    await open(page, 'main', 'Main Canvas');
+    await openSidebar(page);
+
+    await row(page, CHILD).locator('.tree-label').dblclick();
+
+    await expect(activeCrumb(page)).toContainText('Child Canvas');
+    const input = row(page, CHILD).locator('.tree-rename-input');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Child Canvas');
+  });
+});
