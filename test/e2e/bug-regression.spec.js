@@ -1101,21 +1101,39 @@ test.describe('Canvas Navigator navigates on the first click and renames through
         return new Promise(() => {});
       };
     });
-    const dialogs = [];
-    page.on('dialog', async (dialog) => {
-      dialogs.push(dialog.type());
-      if (dialog.type() === 'prompt') await dialog.accept('Sketches');
-      else await dialog.dismiss();
-    });
+    const dialog = page.locator('.app-dialog');
 
     await row(page, CHILD).click({ button: 'right' });
     await menuItem(page, 'New child canvas').click();
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Sketches');
+    await dialog.getByRole('button', { name: 'Create' }).click();
     await expect.poll(() => page.evaluate(() => window.createdWith)).toEqual({ name: 'Sketches', parentId: CHILD });
+    // A click inside the dialog is not a click outside the sidebar.
+    await expect(page.locator('#sidebar')).toHaveClass(/\bopen\b/);
 
     await row(page, CHILD).click({ button: 'right' });
     await menuItem(page, 'Delete').click();
-    await expect.poll(() => dialogs).toEqual(['prompt', 'confirm']);
+    await expect(dialog.getByRole('alertdialog', { name: 'Delete "Child Canvas"?' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
     await expect(row(page, CHILD)).toHaveCount(1);
+  });
+
+  test('confirming Delete in the row menu removes that canvas from the tree and storage', async ({ page }) => {
+    await open(page, 'main', 'Main Canvas');
+    await openSidebar(page);
+    await page.evaluate(() => {
+      window.removed = [];
+      window.treeAPI.removeCanvas = async (id) => { window.removed.push(['tree', id]); };
+      window.canvasAPI.delete = async (id) => { window.removed.push(['canvas', id]); };
+    });
+
+    await row(page, CHILD).click({ button: 'right' });
+    await menuItem(page, 'Delete').click();
+    await expect(page.locator('.app-dialog').getByRole('button', { name: 'Delete' })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => page.evaluate(() => window.removed)).toEqual([['tree', CHILD], ['canvas', CHILD]]);
   });
 
   test('the main row menu offers neither Rename nor Delete', async ({ page }) => {

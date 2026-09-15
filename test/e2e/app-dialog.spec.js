@@ -133,3 +133,26 @@ test.describe('in-app dialog (visionboard-87j)', () => {
     await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
   });
 });
+
+test.describe('toolbar New canvas names through the in-app dialog (visionboard-87j)', () => {
+  test('Enter creates the canvas with the typed name and focus returns to the button', async ({ page }) => {
+    await page.evaluate(() => {
+      window.createdWith = null;
+      window.canvasAPI.create = (name, parentId) => {
+        window.createdWith = { name, parentId };
+        return new Promise(() => {});
+      };
+    });
+
+    await page.locator('#new-canvas-btn').click();
+    await expect(dialog(page).getByRole('heading', { name: 'New canvas' })).toBeVisible();
+    const input = dialog(page).getByRole('textbox', { name: 'Name' });
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('New Canvas');
+    await page.keyboard.type('Moodboard');
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => page.evaluate(() => window.createdWith)).toEqual({ name: 'Moodboard', parentId: null });
+    await expect(page.locator('#new-canvas-btn')).toBeFocused();
+  });
+});

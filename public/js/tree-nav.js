@@ -35,15 +35,15 @@ function setupSidebarToggle() {
 
 function setupTreeEventListeners() {
     // New canvas button (toolbar)
-    document.getElementById('new-canvas-btn').addEventListener('click', () => {
-        showNewCanvasDialog();
+    document.getElementById('new-canvas-btn').addEventListener('click', (event) => {
+        showNewCanvasDialog(null, event.currentTarget);
     });
 
     // New canvas button (sidebar)
     const sidebarNewBtn = document.getElementById('sidebar-new-canvas-btn');
     if (sidebarNewBtn) {
-        sidebarNewBtn.addEventListener('click', () => {
-            showNewCanvasDialog();
+        sidebarNewBtn.addEventListener('click', (event) => {
+            showNewCanvasDialog(null, event.currentTarget);
         });
     }
 
@@ -180,7 +180,7 @@ function renderTreeNode(canvasId, level) {
     addButton.title = 'Add child canvas';
     addButton.addEventListener('click', (e) => {
         e.stopPropagation();
-        showNewCanvasDialog(canvasId);
+        showNewCanvasDialog(canvasId, e.currentTarget);
     });
     
     actions.appendChild(addButton);
@@ -430,8 +430,14 @@ function getCanvasPath(canvasId) {
     return path;
 }
 
-function showNewCanvasDialog(parentId = null) {
-    const name = prompt('Enter canvas name:', 'New Canvas');
+async function showNewCanvasDialog(parentId = null, opener = null) {
+    const name = await window.appDialog.prompt({
+        title: 'New canvas',
+        label: 'Name',
+        value: 'New Canvas',
+        confirmLabel: 'Create',
+        returnFocusTo: opener
+    });
     if (name) {
         createNewCanvas(name, parentId);
     }
@@ -459,7 +465,20 @@ async function deleteCanvas(canvasId) {
         return;
     }
     
-    if (!confirm('Are you sure you want to delete this canvas and all its contents?')) {
+    const canvasInfo = treeData.canvases[canvasId];
+    const consequences = ['This deletes the canvas and everything on it.'];
+    if (canvasInfo && canvasInfo.children.length > 0) {
+        consequences.push('Its child canvases move up a level.');
+    }
+    consequences.push('You can\'t undo this.');
+
+    const confirmed = await window.appDialog.confirm({
+        title: canvasInfo ? `Delete "${canvasInfo.name}"?` : 'Delete canvas?',
+        message: consequences.join(' '),
+        confirmLabel: 'Delete',
+        danger: true
+    });
+    if (!confirmed) {
         return;
     }
     
