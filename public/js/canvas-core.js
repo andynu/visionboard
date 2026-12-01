@@ -106,6 +106,11 @@ function keepViewOnResize(canvasContainer) {
 }
 
 async function loadCanvas(canvasId) {
+    // A pending autosave would otherwise fire against the canvas loaded below.
+    if (autoSaveTimeout !== null) {
+        await saveCanvas();
+    }
+
     try {
         const data = await window.canvasAPI.get(canvasId);
 

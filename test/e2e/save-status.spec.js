@@ -158,6 +158,52 @@ test.describe('autosave status indicator (visionboard-1sl)', () => {
   });
 });
 
+test.describe('switching canvases with an autosave pending (visionboard-4l1)', () => {
+  const target = { id: 'switch-target', name: 'Switch target', elements: [] };
+
+  // Each PUT is recorded as a snapshot, since the canvas object keeps changing after the call.
+  const recordPuts = (page) => page.evaluate((target) => {
+    window.puts = [];
+    window.canvasAPI.update = async (id, data) => {
+      window.puts.push({ id, data: JSON.parse(JSON.stringify(data)) });
+      return {};
+    };
+    const get = window.canvasAPI.get;
+    window.canvasAPI.get = (id) => (id === target.id ? Promise.resolve(structuredClone(target)) : get(id));
+  }, target);
+  const puts = (page) => page.evaluate(() => window.puts);
+
+  test('the outgoing canvas is saved with its pending edit before the next canvas loads', async ({ page }) => {
+    await recordPuts(page);
+    const outgoing = await page.evaluate(() => {
+      window.currentCanvas.pendingEditMarker = 'edited';
+      window.canvasCore.scheduleAutoSave();
+      return window.currentCanvas.id;
+    });
+
+    await page.evaluate((id) => window.canvasCore.loadCanvas(id), target.id);
+
+    expect(await page.evaluate(() => window.currentCanvas.id)).toBe(target.id);
+    const saved = await puts(page);
+    expect(saved.map((put) => put.id)).toEqual([outgoing]);
+    expect(saved[0].data.pendingEditMarker).toBe('edited');
+
+    // The flushed debounce must not fire later and write the incoming canvas back.
+    await page.clock.runFor(await debounce(page));
+    expect((await puts(page)).length).toBe(1);
+    await expect.poll(() => statusText(page)).toBe('Saved');
+  });
+
+  test('switching with nothing pending writes nothing', async ({ page }) => {
+    await recordPuts(page);
+
+    await page.evaluate((id) => window.canvasCore.loadCanvas(id), target.id);
+    await page.clock.runFor(await debounce(page));
+
+    expect(await puts(page)).toEqual([]);
+  });
+});
+
 test.describe('Ctrl+S saves now (visionboard-1sl)', () => {
   // A window listener runs after every document listener, so it sees whether one prevented the default.
   const recordSaveKey = (page) => page.evaluate(() => {
