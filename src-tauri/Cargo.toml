@@ -27,3 +27,6 @@ tauri-plugin-fs = "2"
 tauri-plugin-dialog = "2"
 uuid = { version = "1.11", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
+# 2.3.3 and later require a newer tauri; pinned so adding the plugin did not upgrade tauri with it.
+tauri-plugin-clipboard-manager = "=2.3.2"
+png = "0.17"

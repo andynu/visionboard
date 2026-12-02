@@ -151,16 +151,57 @@ async function uploadFile(file) {
 
 // Handle paste events for images from clipboard
 document.addEventListener('paste', async (event) => {
-    const items = Array.from(event.clipboardData.items);
+    const items = Array.from(event.clipboardData ? event.clipboardData.items : []);
     const imageItems = items.filter(item => item.type.startsWith('image/'));
-    
+
     if (imageItems.length > 0) {
         event.preventDefault();
-        
-        // Calculate cursor position for image placement
+        const { x: svgX, y: svgY } = pastePosition();
+
+        for (const item of imageItems) {
+            const file = item.getAsFile();
+            if (file) {
+                try {
+                    const fileInfo = await uploadFile(file);
+                    window.canvasCore.addImageFromFile(fileInfo, svgX, svgY);
+                } catch (error) {
+                    console.error('Error uploading pasted image:', error);
+                    alert('Failed to upload pasted image');
+                }
+            }
+        }
+        return;
+    }
+
+    const target = event.target;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+    }
+
+    // WebKitGTK, the desktop app's webview on Linux, gives the page no image data
+    // on paste, so ask the backend to read the system clipboard.
+    event.preventDefault();
+    const { x: svgX, y: svgY } = pastePosition();
+    let fileInfo;
+    try {
+        fileInfo = await window.imageAPI.pasteFromClipboard();
+    } catch (error) {
+        console.error('Error pasting image from clipboard:', error);
+        window.showNotification('Could not paste the image from the clipboard', { type: 'error' });
+        return;
+    }
+    if (fileInfo) {
+        window.canvasCore.addImageFromFile(fileInfo, svgX, svgY);
+    } else {
+        window.showNotification('The clipboard has no image to paste');
+    }
+});
+
+// Canvas coordinates under the last known pointer position, for placing a pasted image
+function pastePosition() {
         let svgX = 100; // Default fallback
         let svgY = 100; // Default fallback
-        
+
         // Try to get cursor position and convert to canvas coordinates
         try {
             // Get last known mouse position (if available from canvas.js)
@@ -189,20 +230,8 @@ document.addEventListener('paste', async (event) => {
             // Default paste position will be used
         }
 
-        for (const item of imageItems) {
-            const file = item.getAsFile();
-            if (file) {
-                try {
-                    const fileInfo = await uploadFile(file);
-                    window.canvasCore.addImageFromFile(fileInfo, svgX, svgY);
-                } catch (error) {
-                    console.error('Error uploading pasted image:', error);
-                    alert('Failed to upload pasted image');
-                }
-            }
-        }
-    }
-});
+        return { x: svgX, y: svgY };
+}
 
 // Expose handleFiles globally for Tauri file drop handler
 window.handleFiles = handleFiles;

@@ -205,6 +205,16 @@
             }
         },
 
+        // Stores the system clipboard's image and returns it like upload() does, or null
+        // when there is none. Only the desktop app reads the clipboard natively; a browser
+        // already delivers pasted images in the paste event's clipboardData.
+        async pasteFromClipboard() {
+            if (isTauri) {
+                return await window.__TAURI__.core.invoke('paste_clipboard_image');
+            }
+            return null;
+        },
+
         async uploadMultiple(files) {
             if (isTauri) {
                 const uploads = await Promise.all(
